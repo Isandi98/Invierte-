@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#ffffff">
+<title>Invierte</title>
+<meta name="claude:search" content="Calculadora móvil de gastos e inversión: introduces tu salario y tus gastos mensuales, repartes el dinero disponible entre banco e inversión con un deslizador en euros o porcentaje, fijas un objetivo, tu edad, la edad de jubilación y el año en que empiezas; la app te dice a qué edad lo consigues y cuánto invertir para tenerlo al jubilarte, eliges cuánto metes cada mes y puedes simular con la rentabilidad real año a año del S&P 500 en euros desde 1960 y la inflación real de España, con cotización en vivo, previsiones de inflación y el IRPF del ahorro al retirar, y ves al instante una gráfica de interés compuesto con zoom por pellizco. Compara S&P 500, MSCI World, Nasdaq 100 e IBEX 35, calcula cuánto invertir para un objetivo y muestra lo ganado en inversión, en banco y el total. Estilo minimalista blanco y negro con acentos de color.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Sofia+Sans+Condensed:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#120f0e);--ink:light-dark(#141414,#f3f1ef);--mut:light-dark(#6b6b6b,#a19c98);
+--line:light-dark(#e7e5e3,#2b2725);--soft:light-dark(#f4f3f2,#1c1917);
+--acc:#ff4a1c;--bank:light-dark(#257de0,#338ced);--bankL:light-dark(#b9d5f5,#1d4573);
+--inv:light-dark(#00b894,#00a888);--invL:light-dark(#b3eadf,#0f4f43);--exp:light-dark(#2b2b2b,#d8d4d0);
+--num:'Sofia Sans Condensed','Arial Narrow',system-ui,sans-serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 'Instrument Sans',system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+main{max-width:640px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 110px max(16px,env(safe-area-inset-left))}
+section{padding:22px 0;border-bottom:1px solid var(--line)}
+h1{font:800 22px/1 var(--num);margin:0;letter-spacing:.2px}
+h2{font:600 15px/1.2 'Instrument Sans',sans-serif;margin:0 0 14px;color:var(--mut)}
+.big{font:800 clamp(46px,14vw,64px)/1 var(--num);margin:6px 0 4px;font-variant-numeric:tabular-nums}
+.neg{color:var(--acc)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.mut{color:var(--mut);font-size:14px}
+input,select,button{font:inherit;color:inherit}
+input[type=number],input[type=text]{font-size:16px;background:var(--soft);border:1px solid transparent;border-radius:10px;padding:10px 12px;min-height:44px;width:100%}
+input:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input[type=number]{text-align:right;font-variant-numeric:tabular-nums}
+.money{position:relative}.money::after{content:'€';position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);pointer-events:none}
+.money input{padding-right:28px}
+.pct::after{content:'%'}
+/* breakdown bar */
+.split{display:flex;height:14px;border-radius:7px;overflow:hidden;gap:2px;margin:14px 0 8px;background:var(--soft)}
+.split i{display:block;height:100%;transition:width .25s}
+.keys{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px}
+.keys span{display:inline-flex;align-items:center;gap:6px}
+.dot{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
+/* expenses */
+.exp{display:grid;grid-template-columns:minmax(0,1fr) 120px 44px;gap:8px;margin-bottom:8px}
+.del{border:0;background:none;color:var(--mut);font-size:22px;min-height:44px;border-radius:10px;cursor:pointer}
+.del:hover{background:var(--soft);color:var(--acc)}
+.add{border:1px dashed var(--line);background:none;border-radius:10px;min-height:44px;width:100%;cursor:pointer;color:var(--mut)}
+.add:hover{color:var(--ink);border-color:var(--ink)}
+.lbl{display:grid;grid-template-columns:minmax(0,1fr) 150px;align-items:center;gap:12px;margin-bottom:14px}
+/* segmented */
+.seg{display:inline-flex;background:var(--soft);border-radius:10px;padding:3px}
+.seg button{border:0;background:none;padding:0 14px;min-height:38px;border-radius:8px;cursor:pointer;color:var(--mut);font-weight:600}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+/* slider */
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:6px 0;cursor:pointer;touch-action:pan-y}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--bank) var(--p,50%),var(--inv) var(--p,50%))}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:linear-gradient(90deg,var(--bank) var(--p,50%),var(--inv) var(--p,50%))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:30px;height:30px;border-radius:50%;background:var(--bg);border:3px solid var(--ink);margin-top:-10px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:var(--bg);border:3px solid var(--ink)}
+input.plain::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--ink) var(--p,50%),var(--line) var(--p,50%))}
+input.plain::-moz-range-track{background:linear-gradient(90deg,var(--ink) var(--p,50%),var(--line) var(--p,50%))}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+.pair div{padding:12px 14px;border-radius:12px;background:var(--soft)}
+.pair b{display:block;font:800 30px/1.1 var(--num);font-variant-numeric:tabular-nums}
+.pair small{font-size:14px;color:var(--mut)}
+.pair .b b{color:var(--bank)}.pair .v b{color:var(--inv)}
+.ins{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.ins label{font-size:14px;color:var(--mut);display:grid;gap:4px}
+.ins .money{display:block}
+.ins input{font:800 22px/1 var(--num);color:var(--ink)}
+#inB{color:var(--bank)}#inI{color:var(--inv)}
+#cySum{margin-top:2px}
+/* chips */
+.chips{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;scroll-snap-type:x mandatory}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:none;border-radius:12px;padding:8px 12px;text-align:left;cursor:pointer;min-height:44px}
+.chip b{display:block;font-size:14px}.chip span{font:700 17px/1.2 var(--num);color:var(--mut)}
+.chip[aria-pressed=true]{border-color:var(--ink);background:var(--ink);color:var(--bg)}
+.chip[aria-pressed=true] span{color:var(--bg);opacity:.8}
+/* chart */
+.chartbox{position:relative;margin-top:10px;user-select:none;-webkit-user-select:none}
+#chart{display:block;width:100%;height:280px;touch-action:pan-y;cursor:crosshair}
+#chart text{font:13px 'Instrument Sans',sans-serif;fill:var(--mut)}
+#tip,#ytip{position:absolute;top:0;pointer-events:none;background:var(--ink);color:var(--bg);border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.45;min-width:150px;opacity:0;transition:opacity .12s;z-index:2}
+#tip b,#ytip b{font:800 18px/1.1 var(--num)}
+#tip .r,#ytip .r{display:flex;justify-content:space-between;gap:10px}
+#yr{display:block;width:100%;height:210px;touch-action:pan-y;cursor:crosshair}
+#yr text{font:13px 'Instrument Sans',sans-serif;fill:var(--mut)}
+.chip:disabled{opacity:.4;cursor:default}
+.facts{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.facts div{background:var(--soft);border-radius:12px;padding:12px 14px}
+.facts b{display:block;font:800 30px/1.05 var(--num);font-variant-numeric:tabular-nums}
+.facts small{display:block;font-size:13px;color:var(--mut);line-height:1.35}
+.facts .w{grid-column:1/-1}
+.range{margin-top:10px;font-size:15px}
+.range b{font-family:var(--num);font-size:18px}
+.range .row{margin-top:8px;justify-content:flex-start}
+.range button{border:1px solid var(--line);background:none;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+.pay{font-size:14px;color:var(--mut);margin:-4px 0 14px;line-height:1.5}.pay b{color:var(--ink)}
+.free{font:800 30px/1 var(--num);font-variant-numeric:tabular-nums}
+.ans{margin-top:8px}
+.ans .big{margin:2px 0 6px}
+#gApply{margin-top:2px}
+.today{margin-bottom:18px;padding:14px 16px;border-radius:14px;background:var(--ink);color:var(--bg)}
+.today button{border:1px solid color-mix(in srgb,var(--bg) 40%,transparent);background:none;color:var(--bg);border-radius:8px;min-height:36px;padding:0 12px;cursor:pointer}
+.lvg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 12px;margin-top:12px;border-top:1px solid color-mix(in srgb,var(--bg) 20%,transparent);padding-top:10px}
+.lvg span{display:block;font:800 19px/1.1 var(--num)}
+.lvg small{display:block}
+.up{color:#3ad6b0}.dn{color:#ff7a5c}
+#lvL{flex:none}
+#hLive{font-size:13px;color:var(--mut);margin-top:4px;min-height:20px}
+#hLive i{font-style:normal;display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:var(--mut)}
+#hLive i.on{background:var(--inv)}
+.taxt{width:100%;margin-top:10px}
+.taxt td,.taxt th{padding:6px 4px}
+.hint{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--mut);margin:-6px 0 14px}
+.hint button{border:1px solid var(--line);background:none;border-radius:8px;min-height:36px;padding:0 10px;cursor:pointer}
+.today b{font:800 30px/1.1 var(--num)}
+.today small{opacity:.75;font-size:13px}
+.zoom{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--mut);min-height:32px}
+.zoom button{border:0;background:var(--soft);border-radius:8px;padding:4px 10px;cursor:pointer;min-height:32px;visibility:hidden}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--mut);margin-top:6px}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+/* goal */
+.prog{height:10px;background:var(--soft);border-radius:5px;overflow:hidden;margin:10px 0}
+.prog i{display:block;height:100%;background:var(--acc);border-radius:5px;transition:width .25s}
+.cta{border:0;background:var(--acc);color:#fff;font-weight:600;border-radius:10px;padding:0 16px;min-height:44px;cursor:pointer}
+.cta:disabled{opacity:.4;cursor:default}
+.goalmsg{font-size:16px;margin:8px 0 12px}
+.goalmsg b{font-family:var(--num);font-size:20px}
+/* details */
+details{border-bottom:1px solid var(--line)}
+summary{list-style:none;cursor:pointer;padding:20px 0;display:flex;justify-content:space-between;align-items:center;font-weight:600}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'';width:10px;height:10px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s;margin-right:4px}
+details[open]>summary::after{transform:rotate(-135deg)}
+.body{padding:0 0 22px}
+.res{display:grid;gap:14px}
+.res .card{border-radius:14px;padding:16px;background:var(--soft)}
+.res h3{margin:0 0 8px;font-size:15px;display:flex;align-items:center;gap:8px}
+.res .l{display:flex;justify-content:space-between;padding:3px 0;font-variant-numeric:tabular-nums}
+.res .l b{font-family:var(--num);font-size:19px}
+.res .gain{color:var(--inv)}
+.res .tot{background:var(--ink);color:var(--bg)}
+.res .tot .l b{font-size:22px}
+.res .tot .huge{font:800 44px/1 var(--num);margin:4px 0 8px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--mut);font-weight:500}
+.note{font-size:13px;color:var(--mut);margin-top:12px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;margin-bottom:10px}
+.tog input{width:22px;height:22px;accent-color:var(--acc)}
+.tog small{display:block;font-size:13px;color:var(--mut);font-weight:400}
+.sw{-webkit-appearance:none;appearance:none;flex:none;width:50px!important;height:30px!important;border-radius:15px;background:var(--line);position:relative;cursor:pointer;transition:background .2s;margin:0}
+.sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .2s}
+.sw:checked{background:var(--inv)}.sw:checked::after{transform:translateX(20px)}
+.res .tot .min{opacity:.8}.res .tot hr{border:0;border-top:1px solid color-mix(in srgb,var(--bg) 25%,transparent);margin:8px 0}
+/* bottom bar */
+.bar{position:fixed;left:0;right:0;bottom:0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line);padding:10px max(16px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));z-index:5}
+.bar .in{max-width:640px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer}
+.bar b{font:800 28px/1 var(--num);font-variant-numeric:tabular-nums}
+.bar small{display:block;font-size:13px;color:var(--mut)}
+.bar .g{text-align:right}
+.bar .g b{font-size:20px;color:var(--inv)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <header class="row"><h1>Invierte</h1><span class="mut" id="hdate"></span></header>
+
+  <section aria-labelledby="h-goal">
+    <h2 id="h-goal">Tu objetivo</h2>
+    <div class="lbl"><label for="goal"><b>Quiero tener</b></label><div class="money"><input id="goal" type="number" inputmode="decimal" min="0" step="1000"></div></div>
+    <p class="mut" id="goalEq" style="margin:-6px 0 14px;font-size:14px"></p>
+    <div class="lbl"><label for="start"><b>Empiezo en el año</b></label><input id="start" type="number" inputmode="numeric" step="1"></div>
+    <div class="lbl"><label for="p0i"><b>Empiezo con</b> <span class="mut">ya invertido en el fondo</span></label><div class="money"><input id="p0i" type="number" inputmode="decimal" min="0" step="500"></div></div>
+    <div class="lbl"><label for="p0b"><b>Y en el banco</b> <span class="mut">ahorrado</span></label><div class="money"><input id="p0b" type="number" inputmode="decimal" min="0" step="500"></div></div>
+    <div class="lbl"><label for="age"><b>Tengo</b> <span class="mut">años</span></label><input id="age" type="number" inputmode="numeric" min="16" max="80" step="1"></div>
+    <div class="lbl"><label for="ret"><b>Me jubilo a los</b> <span class="mut" id="retL"></span></label><input id="ret" type="number" inputmode="numeric" min="40" max="80" step="1"></div>
+    <div class="ans"><small class="mut" id="ansL">Lo consigues</small><div class="big" id="ans">–</div><div class="mut" id="ansSub"></div></div>
+    <div class="tog" style="margin-top:14px"><label for="auto"><b>Ajustar mi inversión al objetivo</b><small>Si cambias inflación, impuestos, índice o gastos, recalcula cuánto invertir para llegar al jubilarte</small></label><input type="checkbox" class="sw" id="auto"></div>
+    <div class="goalmsg" id="gMsg"></div>
+    <button class="cta" id="gApply" type="button">Invertir lo necesario</button>
+  </section>
+
+  <section aria-labelledby="h-in">
+    <h2 id="h-in">Tus ingresos y gastos al mes</h2>
+    <div class="row" style="margin-bottom:8px"><span class="mut">Tu salario</span><div class="seg" role="group" aria-label="Tipo de salario"><button type="button" id="sMG">Bruto anual</button><button type="button" id="sMN">Neto mensual</button></div></div>
+    <div class="lbl" id="grossW"><label for="gross"><b>Salario bruto anual</b></label><div class="money"><input id="gross" type="number" inputmode="decimal" min="0" step="500"></div></div>
+    <div class="pay" id="payroll"></div>
+    <div class="lbl" id="salW"><label for="sal"><b>Salario neto mensual</b></label><div class="money"><input id="sal" type="number" inputmode="decimal" min="0" step="50"></div></div>
+    <div id="gastos"></div>
+    <button class="add" id="addG" type="button">+ Añadir gasto</button>
+    <div class="row" style="margin-top:18px;align-items:baseline"><b>Te queda libre cada mes</b><b class="free" id="disp">0 €</b></div>
+    <div class="mut" id="dispSub"></div>
+  </section>
+
+  <section aria-labelledby="h-rep">
+    <div class="row" style="margin-bottom:6px"><h2 id="h-rep" style="margin:0">Cuánto inviertes</h2>
+      <div class="seg" role="group" aria-label="Unidad"><button type="button" id="mEur">€</button><button type="button" id="mPct">%</button></div></div>
+    <label for="slider" class="mut">Desliza: más banco ← → más inversión</label>
+    <input type="range" id="slider" min="0" max="100" step="1">
+    <div class="ins">
+      <label for="inB">Meto al banco cada mes<span class="money"><input id="inB" type="number" inputmode="decimal" min="0" step="10"></span><small id="pBank"></small></label>
+      <label for="inI">Invierto cada mes<span class="money"><input id="inI" type="number" inputmode="decimal" min="0" step="10"></span><small id="pInv"></small></label>
+    </div>
+    <p class="mut" id="idxN" style="margin:8px 0 0;font-size:14px"></p>
+        <div class="split" id="split"></div>
+    <div class="keys" id="keys"></div>
+  </section>
+
+  <section aria-labelledby="h-ch">
+    <h2 id="h-ch">Dónde inviertes</h2>
+    <div class="chips" id="chips" role="group" aria-label="Índice"></div>
+    <div class="lbl" style="margin:12px 0 6px"><label for="idxR2"><b>Rentabilidad que espero</b> <span class="mut" id="idxR2L"></span></label><div class="money pct"><input id="idxR2" type="number" inputmode="decimal" step="0.5" min="-10" max="20"></div></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--bank)"></i>Banco</span>
+      <span><i class="dot" style="background:var(--inv)"></i>Inversión</span>
+      <span><svg width="18" height="10" aria-hidden="true"><line x1="0" x2="18" y1="5" y2="5" stroke="currentColor" stroke-width="2" stroke-dasharray="4 3"/></svg>Lo que pones tú</span>
+    </div>
+    <div class="chartbox">
+      <svg id="chart" role="img" aria-label="Evolución del patrimonio"></svg>
+      <div id="tip"></div>
+    </div>
+    <div class="zoom"><span id="zHint"></span><button type="button" id="zReset">Restablecer</button></div>
+    <p class="mut" id="cInfo" style="margin:10px 0 0;font-size:14px"></p>
+    <div class="range" id="range"></div>
+  </section>
+
+  <details id="resD" open>
+    <summary id="resS">Resultado</summary>
+    <div class="body">
+      <div class="tog"><label for="infl"><b>Descontar inflación</b><small>Ver el dinero con lo que podrías comprar hoy</small></label><input type="checkbox" class="sw" id="infl"></div>
+      <div class="tog"><label for="tax"><b>Descontar impuestos (IRPF)</b><small>Lo que se queda Hacienda de lo que ganas</small></label><input type="checkbox" class="sw" id="tax"></div>
+      <div class="res" id="res"></div>
+      <details id="tblD"><summary>Ver año a año</summary><div class="scroll"><table id="tbl"></table></div></details>
+      <p class="note" id="note"></p>
+    </div>
+  </details>
+
+  <details id="taxD">
+    <summary>Qué impuesto pagas: IRPF</summary>
+    <div class="body">
+      <p style="margin-top:0">Pagas <b>IRPF</b>, en su parte del <b>ahorro</b> (no se suma a tu sueldo, va aparte):</p>
+      <ul style="margin:0 0 14px;padding-left:20px">
+        <li><b>Cataluña:</b> el sueldo tributa con la escala catalana (del 9,5% al 25,5%, estatal + autonómica). El ahorro (intereses y ganancias de inversión) tributa igual que en toda España.</li>
+        <li><b>Intereses del banco:</b> el banco te retiene un 19% cada año y lo regularizas en la declaración de la renta. Si los intereses de un año pasan de 6.000 € se aplican los tramos superiores (21%, 23%, 27% y 30%); la app los aplica año a año.</li>
+        <li><b>Inversión (fondo indexado o ETF):</b> solo pagas cuando vendes, y solo por lo que has ganado, no por lo que pusiste.</li>
+        <li>En un <b>fondo de inversión</b> puedes cambiar de fondo (traspaso) sin pagar nada: la ganancia queda aplazada y se paga al reembolsar. Un <b>ETF cotizado</b> no tiene ese aplazamiento: cada venta tributa (AEAT). Al vender solo una parte, se venden primero las participaciones más antiguas (FIFO).</li>
+        <li>La simulación supone un fondo que reinvierte los dividendos (de acumulación): no pagas por ellos hasta vender.</li>
+        <li>Si algún año pierdes, las pérdidas se compensan con ganancias y, el resto, con hasta el 25% de los intereses y dividendos del año, durante 4 años. Aquí no las simulo.</li>
+        <li>Con un patrimonio alto puede aplicarse además el <b>Impuesto sobre el Patrimonio</b>. En <b>Cataluña</b> el mínimo exento es de 500.000 € por persona (frente a 700.000 € en el régimen general) y la vivienda habitual está exenta hasta 300.000 €; sobre el resto, tarifa propia desde el 0,21% (AEAT y Código tributario de Cataluña). Con ahorros de este tamaño probablemente no te afecte, pero si tu patrimonio supera 500.000 € (sin contar tu casa hasta 300.000 €) sí. La app no lo calcula.</li>
+      </ul>
+      <div class="lbl" id="wyW"><label for="wy"><b>Lo retiro en</b> <span class="mut" id="wyL"></span></label><input type="range" class="plain" id="wy" min="1" max="25" step="1"></div>
+      <div id="taxBox"></div>
+    </div>
+  </details>
+
+  <details id="realD">
+    <summary>S&amp;P 500 hoy y datos reales</summary>
+    <div class="body">
+    <div class="today" id="live">
+      <div class="row"><small id="lvS">Cargando datos…</small><button type="button" id="lvR">Actualizar</button></div>
+      <div class="row" style="align-items:flex-end;margin-top:6px"><div><b id="lvP">–</b> <small>puntos</small><div id="lvC" style="font-size:14px"></div></div><svg id="lvL" width="130" height="44" aria-label="S&amp;P 500 en lo que va de año"></svg></div>
+      <div class="lvg" id="lvG"></div>
+    </div>
+    <h3 style="font-size:15px;margin:4px 0 8px">Inflación prevista para España</h3>
+    <div class="scroll"><table class="stack">
+      <thead><tr><th>Año</th><th>Banco de España</th><th>Comisión Europea</th><th>FMI</th><th>Usa la app</th></tr></thead>
+      <tbody>
+        <tr><td>2026</td><td>3,6% (IPCA 3,8%)</td><td>3,9% (IPCA)</td><td>3,7%</td><td><b>3,6%</b></td></tr>
+        <tr><td>2027</td><td>3,1% (IPCA 3,2%)</td><td>3,3% (IPCA)</td><td>2,7%</td><td><b>3,1%</b></td></tr>
+        <tr><td>2028</td><td>no publica</td><td>2,3% (IPCA)</td><td>2,5%</td><td><b>2,3%</b></td></tr>
+        <tr><td>2029 en adelante</td><td>no publica</td><td>no publica</td><td>≈2,0%</td><td><b>2,0%</b></td></tr>
+      </tbody></table></div>
+    <p class="note" style="margin-bottom:18px">Banco de España: proyecciones del 18 dic 2026 (IPC; entre paréntesis, el índice armonizado IPCA). Comisión Europea: previsiones de otoño, 17 nov 2026. FMI: Perspectivas de la Economía Mundial, oct 2026. El Banco Mundial no publica previsiones de inflación para España; de él se usa la inflación ya registrada de cada año. Estas previsiones se revisan cada trimestre.</p>
+    <div class="facts" id="facts"></div>
+    <div class="mut" style="margin:18px 0 4px">Lo que dio cada año, en euros y con dividendos: nunca es igual</div>
+    <div class="chartbox"><svg id="yr" role="img" aria-label="Rentabilidad anual del S&amp;P 500 en euros, 1960 a 2025"></svg><div id="ytip"></div></div>
+    <p class="note">Fuentes: S&amp;P 500 con dividendos 1928–2025, A. Damodaran (NYU Stern, ene 2026). Inflación de España (IPC) 1960–2025, Banco Mundial vía FRED. Cambio dólar/peseta/euro, OCDE vía FRED (pesetas convertidas a 166,386 por euro; medias anuales, así que la conversión a euros es aproximada). Antes de 1960 no hay datos de inflación española ni del tipo de cambio en estas fuentes, por eso el cálculo en euros empieza en 1960. En vivo: cotizaciones de Yahoo Finance (^GSPC, ^SP500TR, EURUSD=X), IPCA de España de Eurostat, tipo de depósito del BCE, inflación anual del Banco Mundial y previsiones del FMI cuando están disponibles; los años nuevos se añaden solos al cerrarse.</p>
+    </div>
+  </details>
+
+  <details id="setD">
+    <summary>Ajustes de cálculo</summary>
+    <div class="body">
+      <div class="lbl"><label for="bankR">Interés del banco (TAE)</label><div class="money pct"><input id="bankR" type="number" inputmode="decimal" step="0.1" min="0"></div></div>
+      <div class="hint"><span id="dfrT"></span><button type="button" id="dfrB">Usar</button></div>
+      <div class="lbl"><label for="idxR" id="idxRL">Rentabilidad anual</label><div class="money pct"><input id="idxR" type="number" inputmode="decimal" step="0.1"></div></div>
+      <div class="row" style="margin-bottom:10px"><span>Inflación futura</span><div class="seg" role="group" aria-label="Inflación futura"><button type="button" id="iPrev">Previsión oficial</button><button type="button" id="iFix">Fija</button></div></div>
+      <p class="mut" id="iInfo" style="margin:0 0 10px"></p>
+      <div class="tog"><label for="idxC"><b>Subir lo que aporto con la inflación</b><small>Como tu sueldo: así lo que metes cada mes mantiene su valor</small></label><input type="checkbox" class="sw" id="idxC"></div>
+      <div class="lbl" id="irW"><label for="ir">Inflación anual fija</label><div class="money pct"><input id="ir" type="number" inputmode="decimal" step="0.1" min="0"></div></div>
+      <button class="add" id="resetAll" type="button">Restablecer valores de ejemplo</button>
+    </div>
+  </details>
+</main>
+
+<div class="bar"><div class="in" id="barIn" role="button" tabindex="0" aria-label="Ir al resultado">
+  <div><small id="bY">Patrimonio</small><b id="bTot">0 €</b></div>
+  <div class="g"><small id="bGL">Inviertes al mes</small><b id="bGain">0 €</b></div>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const KEY='invierte.v1';
+const SPU={1928:43.81,1929:-8.30,1930:-25.12,1931:-43.84,1932:-8.64,1933:49.98,1934:-1.19,1935:46.74,1936:31.94,1937:-35.34,1938:29.28,1939:-1.10,1940:-10.67,1941:-12.77,1942:19.17,1943:25.06,1944:19.03,1945:35.82,1946:-8.43,1947:5.20,1948:5.70,1949:18.30,1950:30.81,1951:23.68,1952:18.15,1953:-1.21,1954:52.56,1955:32.60,1956:7.44,1957:-10.46,1958:43.72,1959:12.06,1960:0.34,1961:26.64,1962:-8.81,1963:22.61,1964:16.42,1965:12.40,1966:-9.97,1967:23.80,1968:10.81,1969:-8.24,1970:3.56,1971:14.22,1972:18.76,1973:-14.31,1974:-25.90,1975:37.00,1976:23.83,1977:-6.98,1978:6.51,1979:18.52,1980:31.74,1981:-4.70,1982:20.42,1983:22.34,1984:6.15,1985:31.24,1986:18.49,1987:5.81,1988:16.54,1989:31.48,1990:-3.06,1991:30.23,1992:7.49,1993:9.97,1994:1.33,1995:37.20,1996:22.68,1997:33.10,1998:28.34,1999:20.89,2000:-9.03,2001:-11.85,2002:-21.97,2003:28.36,2004:10.74,2005:4.83,2006:15.61,2007:5.48,2008:-36.55,2009:25.94,2010:14.82,2011:2.10,2012:15.89,2013:32.15,2014:13.52,2015:1.38,2016:11.77,2017:21.61,2018:-4.23,2019:31.21,2020:18.02,2021:28.47,2022:-18.04,2023:26.06,2024:24.88,2025:17.78};
+const CPI={1960:1.18,1961:0.81,1962:5.71,1963:8.74,1964:6.98,1965:13.21,1966:6.24,1967:6.39,1968:4.95,1969:2.16,1970:5.73,1971:8.24,1972:8.27,1973:11.42,1974:15.68,1975:16.95,1976:17.62,1977:24.54,1978:19.77,1979:15.66,1980:15.56,1981:14.55,1982:14.41,1983:12.17,1984:11.28,1985:8.81,1986:8.79,1987:5.25,1988:4.84,1989:6.79,1990:6.72,1991:5.93,1992:5.92,1993:4.57,1994:4.72,1995:4.67,1996:3.56,1997:1.97,1998:1.83,1999:2.31,2000:3.43,2001:3.59,2002:3.07,2003:3.04,2004:3.04,2005:3.37,2006:3.52,2007:2.79,2008:4.08,2009:-0.29,2010:1.80,2011:3.20,2012:2.45,2013:1.41,2014:-0.15,2015:-0.50,2016:-0.20,2017:1.96,2018:1.68,2019:0.70,2020:-0.32,2021:3.09,2022:8.39,2023:3.53,2024:2.77,2025:2.67};
+const FXE={1959:0.3012,1960:0.3613,1961:0.3611,1962:0.3609,1963:0.3607,1964:0.3607,1965:0.3608,1966:0.3610,1967:0.3679,1968:0.4211,1969:0.4213,1970:0.4209,1971:0.4179,1972:0.3864,1973:0.3496,1974:0.3464,1975:0.3450,1976:0.4023,1977:0.4568,1978:0.4610,1979:0.4036,1980:0.4311,1981:0.5545,1982:0.6599,1983:0.8626,1984:0.9664,1985:1.0221,1986:0.8412,1987:0.7424,1988:0.7000,1989:0.7116,1990:0.6127,1991:0.6246,1992:0.6154,1993:0.7647,1994:0.8051,1995:0.7494,1996:0.7614,1997:0.8800,1998:0.8978,1999:0.9386,2000:1.0851,2001:1.1166,2002:1.0611,2003:0.8852,2004:0.8049,2005:0.8046,2006:0.7967,2007:0.7305,2008:0.6840,2009:0.7198,2010:0.7550,2011:0.7192,2012:0.7780,2013:0.7533,2014:0.7537,2015:0.9015,2016:0.9043,2017:0.8871,2018:0.8473,2019:0.8933,2020:0.8775,2021:0.8456,2022:0.9509,2023:0.9248,2024:0.9246,2025:0.8866};
+const Y0=1960;let Y1=2025;const SPE={};
+function rebuild(){for(let y=Y0;SPU[y]!=null&&CPI[y]!=null&&FXE[y]!=null&&FXE[y-1]!=null;y++){SPE[y]=((1+SPU[y]/100)*FXE[y]/FXE[y-1]-1)*100;Y1=y}}
+rebuild();
+const FORE0={2026:3.6,2027:3.1,2028:2.3,2029:2.0,2030:2.0,2031:2.0},BDE={2026:3.6,2027:3.1,2028:2.3};let FORE={...FORE0};
+const infAt=y=>s.infMode==='fix'?num(s.ir):(FORE[y]??2.0);
+const SNAP={t:'2026-12-22T18:25:00Z',sp:7299.98,sp0:6845.5,chg:-0.67,hi:7844.52,lo:6316.91,fx:1.0705,fx0:1.1747,tr:7.86,hicp:4.1,hicpM:'2026-11',dfr:2.5,line:[6920.9,6926.6,6875.6,6978.0,6882.7,6941.5,6881.3,6946.1,6869.5,6775.8,6624.7,6591.9,6575.3,6782.8,7023.0,7137.9,7136.0,7365.1,7444.2,7433.0,7520.4,7553.7,7267.0,7420.1,7358.2,7483.2,7482.7,7572.4,7499.0,7316.1,7723.5,7748.5,7708.0,7675.7,7666.6,7636.4,7551.8,7706.0,7651.5,7801.8,7718.9,7757.2,7744.0,7688.6,7619.4,7323.6,7182.8,7401.3,7258.1,6974.1,7349.2,7300.0],src:'snap'};
+let live={...SNAP};
+const geo=(f,a,b)=>{let g=1;for(let y=a;y<=b;y++)g*=f(y);return(Math.pow(g,1/(b-a+1))-1)*100};
+const IDX=[
+  {k:'sp',n:'S&P 500',r:8},
+  {k:'msci',n:'MSCI World',r:8},
+  {k:'ndx',n:'Nasdaq 100',r:12},
+  {k:'ibex',n:'IBEX 35',r:6.5}];
+const DEF={sal:2400,g:[{n:'Alquiler',v:850},{n:'Comida',v:320},{n:'Transporte',v:80},{n:'Luz, agua, internet',v:120},{n:'Ocio',v:180},{n:'Suscripciones',v:30}],
+  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:8,msci:8,ndx:12,ibex:6.5},bank:2,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:true,gross:32000,salMode:'gross',v:8};
+const NOW=new Date(),START=NOW.getFullYear()+1;
+const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const START0=NOW.getMonth()>=10?NOW.getFullYear()+1:NOW.getFullYear();
+const BY=()=>s.start;
+const at=m=>{const d=new Date(BY()-1,11+m,1);return MES[d.getMonth()]+' '+d.getFullYear()};
+const fmt=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
+const E=v=>fmt.format(Math.round(v))+' €';
+const K=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toLocaleString('es-ES',{maximumFractionDigits:2})+' M€':a>=1e4?Math.round(v/1e3)+' k€':a>=1e3?(v/1e3).toLocaleString('es-ES',{maximumFractionDigits:1})+' k€':Math.round(v)+' €'};
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
+let s=structuredClone(DEF);
+
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(s))}catch(e){}};
+const disp=()=>s.sal-s.g.reduce((a,g)=>a+num(g.v),0);
+const alloc=()=>{const d=Math.max(0,disp());const b=s.mode==='pct'?d*s.pct/100:Math.min(Math.max(0,s.eur),d);return{d,b,i:d-b}};
+const CY=()=>99;
+const rateOf=k=>num(s.rates[k]??IDX.find(x=>x.k===k).r);
+const path=y0=>({r:rateOf('sp'),ret:Array.from({length:61},(_,k)=>SPE[y0+k]),inf:Array.from({length:61},(_,k)=>CPI[y0+k])});
+const Rcur=()=>s.hist?path(s.hy):rateOf(s.idx);
+const q=(v,p)=>v[Math.round(p*(v.length-1))];
+
+// monthly simulation; returns array of {bc,bi,ic,ig} per month 0..N
+function sim(R,inv,bank,N){
+  const P=typeof R==='object'?R:{r:R},rb=Math.pow(1+num(s.bank)/100,1/12)-1,by=BY();
+  let B=num(s.p0b),I=num(s.p0i),cb=B,ci=I,f=1,fi=1,yi=0;const out=[],stop=CY()*12;
+  for(let m=0;m<=N;m++){
+    if(m>0){const y=Math.floor((m-1)/12),ann=P.ret?.[y]??P.r,ri=Math.pow(1+ann/100,1/12)-1;
+      fi*=Math.pow(1+(P.inf?.[y]??infAt(by+y))/100,1/12);if(s.infl)f=fi;
+      const k=s.idxC?fi:1,on=m<=stop,cB=on?bank*k:0,cI=on?inv*k:0;
+      const ib=B*rb;yi+=ib;B=B+ib+cB;I=I*(1+ri)+cI;cb+=cB;ci+=cI;
+      if(s.tax&&m%12===0){B-=taxOn(yi);yi=0}} // IRPF del ahorro sobre los intereses de cada año, con la escala 19–30%
+    out.push({bc:cb/f,bi:(B-cb)/f,ic:ci/f,ig:(I-ci)/f,B:B/f,I:I/f,T:(B+I)/f,f});
+  }
+  return out;
+}
+const BR=[[6000,.19],[50000,.21],[200000,.23],[300000,.27],[Infinity,.30]];
+const taxOn=g=>{if(g<=0)return 0;let t=0,p=0;for(const[l,r]of BR){if(g>p){t+=(Math.min(g,l)-p)*r}p=l}return t};
+// Salario: bruto -> neto. Seguridad Social del trabajador 2026 (contrato indefinido: 4,70+1,55+0,10+0,15 = 6,50%, base máxima 5.101,20 €/mes),
+// gastos deducibles 2.000 €, reducción art. 20 LIRPF, mínimo personal 5.550 € y escala general: estatal + autonómica de Cataluña (AEAT 8.4.3, vigente 2025-2026)
+const SG=[[12450,.095],[20200,.12],[35200,.15],[60000,.185],[300000,.225],[Infinity,.245]];
+const SC=[[12500,.095],[22000,.125],[33000,.16],[53000,.19],[90000,.215],[120000,.235],[175000,.245],[Infinity,.255]];
+const scaleTax=(b,S=SG)=>{let t=0,p=0;for(const[l,r]of S){if(b>p)t+=(Math.min(b,l)-p)*r;p=l}return t};
+function netFromGross(g){g=Math.max(0,g);const ss=Math.min(g,61214.4)*.065,rn=Math.max(0,g-ss-2000);
+  const red=rn<=14852?7302:rn<=17673.52?7302-1.75*(rn-14852):rn<=19747.5?2364.34-1.14*(rn-17673.52):0;
+  const base=Math.max(0,rn-red),m=Math.min(base,5550),irpf=Math.max(0,scaleTax(base)-scaleTax(m))+Math.max(0,scaleTax(base,SC)-scaleTax(m,SC));
+  return{g,ss,irpf,net:g-ss-irpf}}
+// tax on investment gains at withdrawal, spread over s.wy years (nominal brackets); returns values in display euros
+const taxPlan=p=>{const n=Math.max(1,s.wy|0),g=Math.max(0,p.ig*p.f),per=g/n;return{n,g:g/p.f,per:per/p.f,tax:s.tax?taxOn(per)*n/p.f:0,all:taxOn(g)/p.f,rows:BR.map(([l,r],i)=>{const lo=i?BR[i-1][0]:0,b=Math.max(0,Math.min(per,l)-lo);return{lo,l,r,b,t:b*r*n}}).filter(x=>x.b>0)}};
+const netAt=p=>p.T-(s.tax?taxPlan(p).tax:0);
+const setInv=(d,inv)=>{inv=Math.min(d,Math.max(0,inv));if(s.mode==='pct')s.pct=d?(d-inv)/d*100:0;else s.eur=d-inv};
+// smallest monthly investment (rest to bank) that reaches the goal, net of IRPF if on, at retirement; 0 = bank alone is enough, null = unreachable
+function solveNeed(d){const G=num(s.goal),R=rateOf(s.idx),Nt=s.ty*12;if(!G)return null;const f=x=>netAt(sim(R,x,d-x,Nt)[Nt])-G;
+  if(f(0)>=0)return 0;if(d<=0||f(d)<0)return null;let lo=0,hi=d;for(let k=0;k<24;k++){const m=(lo+hi)/2;if(f(m)>=0)hi=m;else lo=m}return Math.min(d,Math.ceil(hi))}
+
+/* ---------- inputs ---------- */
+function drawGastos(){
+  $('gastos').innerHTML=s.g.map((g,i)=>`<div class="exp"><input type="text" id="gn${i}" data-i="${i}" data-f="n" value="${esc(g.n)}" aria-label="Concepto"><div class="money"><input type="number" inputmode="decimal" id="gv${i}" data-i="${i}" data-f="v" value="${esc(g.v)}" aria-label="Importe de ${esc(g.n)}"></div><button class="del" type="button" data-del="${i}" aria-label="Eliminar ${esc(g.n)}">×</button></div>`).join('');
+}
+function fill(){
+  $('sal').value=s.sal;$('gross').value=s.gross;$('auto').checked=s.auto;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('p0b').value=s.p0b;$('p0i').value=s.p0i;
+  $('infl').checked=s.infl;$('idxC').checked=s.idxC;$('ir').value=s.ir;$('tax').checked=s.tax;
+  drawGastos();
+}
+
+/* ---------- render ---------- */
+let yN=null,N=0,cur=[],view=[0,0],tipM=null,band=null,wins=[];
+function update(fromSlider){
+  const gm=s.salMode!=='net';
+  if(gm){const nf=netFromGross(num(s.gross));s.sal=Math.round(nf.net/12);
+    $('payroll').innerHTML=nf.g>0?`De ${E(nf.g)} brutos al año se van <b>${E(nf.ss)}</b> en Seguridad Social y <b>${E(nf.irpf)}</b> en IRPF (${Math.round(nf.irpf/nf.g*100)}%). Te quedan <b>${E(nf.net)}</b> al año: <b>${E(nf.net/12)} al mes</b>. Contrato indefinido, sin hijos, residente en Cataluña (escala estatal + escala catalana).`:''}
+  $('grossW').hidden=!gm;$('payroll').hidden=!gm;$('salW').hidden=gm;$('sMG').setAttribute('aria-pressed',gm);$('sMN').setAttribute('aria-pressed',!gm);
+  s.hist=false;s.start=Math.min(Math.max(Math.round(num(s.start))||START0,NOW.getFullYear()),NOW.getFullYear()+40);
+  s.age=Math.min(80,Math.max(16,Math.round(num(s.age))||35));s.ret=Math.min(80,Math.max(s.age+1,Math.round(num(s.ret))||67));
+  s.ty=Math.max(1,s.ret-(s.age+s.start-NOW.getFullYear()));
+  if(s.auto&&num(s.goal)>0){const d0=Math.max(0,disp()),n0=solveNeed(d0);setInv(d0,n0==null?d0:n0)}
+  const {d,b,i}=alloc(),D=disp();
+  const G0=num(s.goal);yN=null;if(G0>0){const lng=sim(rateOf(s.idx),i,b,60*12),m=lng.findIndex(p=>netAt(p)>=G0);if(m>=0)yN=Math.ceil(m/12)}
+  s.yrs=Math.min(60,s.ty);N=s.yrs*12;
+  const last=Y1-s.yrs+1;
+  // header
+  $('hdate').textContent=NOW.toLocaleDateString('es-ES',{month:'long',year:'numeric'});
+  $('disp').textContent=E(D);$('disp').classList.toggle('neg',D<0);
+  const gs=s.g.reduce((a,g)=>a+num(g.v),0);
+  $('dispSub').textContent=D<0?`Tus gastos superan tu salario en ${E(-D)}`:`${E(s.sal)} de salario − ${E(gs)} de gastos`;
+  const tot=Math.max(s.sal,gs,1);
+  const parts=[['Gastos',gs,'var(--exp)'],['Banco',b,'var(--bank)'],['Inversión',i,'var(--inv)']];
+  $('split').innerHTML=parts.map(p=>`<i style="width:${p[1]/tot*100}%;background:${p[2]}"></i>`).join('');
+  $('keys').innerHTML=parts.map(p=>`<span><i class="dot" style="background:${p[2]}"></i>${p[0]} ${Math.round(p[1]/Math.max(s.sal,1)*100)}%</span>`).join('');
+  // slider
+  const sl=$('slider');
+  $('mEur').setAttribute('aria-pressed',s.mode==='eur');$('mPct').setAttribute('aria-pressed',s.mode==='pct');
+  if(s.mode==='pct'){sl.max=100;sl.step=1;if(!fromSlider)sl.value=s.pct}else{sl.max=Math.max(1,Math.round(d));sl.step=Math.max(1,Math.round(d/200));if(!fromSlider)sl.value=Math.min(s.eur,d)}
+  sl.style.setProperty('--p',(d?b/d*100:50)+'%');
+  sl.setAttribute('aria-valuetext',`Banco ${E(b)}, inversión ${E(i)}`);
+  for(const[id,v]of[['inB',b],['inI',i]])if(document.activeElement!==$(id))$(id).value=Math.round(v);
+  $('idxN').textContent=s.idxC?`En euros de hoy: cada año lo subes con la inflación, como tu sueldo (en ${BY()+10} serán unos ${E(i*Array.from({length:10},(_,k)=>1+infAt(BY()+k)/100).reduce((x,c)=>x*c,1))} al mes de inversión).`:'Cantidad fija: no la subes nunca, aunque haya inflación.';
+  $('pBank').textContent=(d?Math.round(b/d*100):0)+'% del disponible';$('pInv').textContent=(d?Math.round(i/d*100):0)+'% del disponible';
+  // chips with final values per index
+  $('iPrev').setAttribute('aria-pressed',s.infMode!=='fix');$('iFix').setAttribute('aria-pressed',s.infMode==='fix');$('irW').hidden=s.infMode!=='fix';
+  const P1=v=>String(v).replace('.',',')+'%';
+  const fy=Object.keys(FORE).map(Number).filter(y=>y>=START).sort((a,c)=>a-c);
+  $('iInfo').textContent=s.infMode==='fix'?'Misma inflación todos los años.':`${fy.slice(0,3).map(y=>y+': '+P1(FORE[y])).join(' · ')} y después ${P1(2)}. Banco de España (dic 2026) para 2026–2027, Comisión Europea (nov 2026) para 2028 y objetivo del BCE / FMI a partir de 2029. Detalle en «S&P 500 hoy y datos reales».`;
+  $('dfrT').textContent=`Tipo de depósito del BCE hoy: ${P1(live.dfr)}. Una cuenta remunerada suele pagar algo menos.`;
+  $('wyL').textContent=s.wy>1?`${s.wy} años (un poco cada año)`:'1 año (todo de golpe)';$('wy').value=s.wy;$('wy').style.setProperty('--p',(s.wy-1)/24*100+'%');$('wyW').hidden=!s.tax;
+  $('cInfo').textContent=s.idx==='sp'?`S&P 500 al ${P1(rateOf('sp'))} de media al año (en euros, de 2001 a ${Y1} fue un ${geo(y=>1+SPE[y]/100,2001,Y1).toFixed(1).replace('.',',')}%). Inflación prevista: ${s.infMode==='fix'?P1(num(s.ir))+' fija':P1(FORE[START]??2)+' en '+START+', luego hacia el 2%'}.`:`${IDX.find(x=>x.k===s.idx).n} al ${P1(rateOf(s.idx))} de media al año (estimación). Puedes cambiarlo en Ajustes.`;
+  $('chips').innerHTML=IDX.map(x=>{const dis=s.hist&&x.k!=='sp',r=dis?null:sim(s.hist?path(s.hy):rateOf(x.k),i,b,N)[N];return `<button class="chip" type="button" data-k="${x.k}" aria-pressed="${x.k===s.idx}"${dis?' disabled':''}><b>${x.n} · ${s.hist&&!dis?'real':rateOf(x.k)+'%'}</b><span>${dis?'sin histórico':K(r.T)}</span></button>`}).join('');
+  $('retL').textContent=`en ${BY()+s.ty-1} · quedan ${s.ty} años`;
+  const ix=IDX.find(x=>x.k===s.idx);
+  $('idxRL').textContent='Rentabilidad anual '+ix.n;for(const id of['idxR','idxR2'])if(document.activeElement!==$(id))$(id).value=rateOf(s.idx);$('idxR2L').textContent=`al año, ${ix.n}`+(s.idx==='sp'?` · media real en € 2001–${Y1}: ${geo(y=>1+SPE[y]/100,2001,Y1).toFixed(1).replace('.',',')}%`:'');
+  // series
+  cur=sim(Rcur(),i,b,N);
+  wins=[];
+  if(s.idx==='sp')for(let y=Y0;y<=last;y++)wins.push({y,s:sim(path(y),i,b,N)});
+  ranges();drawYr();
+  if(view.N!==N){view=[0,N];view.N=N}
+  draw();
+  goal(d,b,i);
+  results(b,i);
+  save();
+}
+
+/* ---------- chart ---------- */
+const svg=$('chart'),tip=$('tip');
+const PAD={l:8,r:52,t:14,b:26};
+function nice(max){const p=Math.pow(10,Math.floor(Math.log10(max||1)));for(const k of[1,2,2.5,5,10])if(k*p>=max)return k*p;return 10*p}
+function draw(){
+  const W=svg.clientWidth||360,H=svg.clientHeight||280;
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const [a,b]=view,pw=W-PAD.l-PAD.r,ph=H-PAD.t-PAD.b,lo=Math.max(0,Math.floor(a)),hi=Math.min(N,Math.ceil(b));
+  let ymax=1;for(let m=lo;m<=hi;m++)ymax=Math.max(ymax,cur[m].T);
+  const g=num(s.goal),showGoal=g>0&&g<=ymax*1.6;if(showGoal)ymax=Math.max(ymax,g);
+  const st=nice(ymax/4);ymax=Math.ceil(ymax*1.02/st)*st;
+  const X=m=>PAD.l+(m-a)/(b-a||1)*pw,Y=v=>PAD.t+ph-v/ymax*ph,ms=[];for(let m=lo;m<=hi;m++)ms.push(m);
+  const line=f=>ms.map(m=>X(m).toFixed(1)+','+Y(f(cur[m])).toFixed(1)).join('L'),back=f=>ms.slice().reverse().map(m=>X(m).toFixed(1)+','+Y(f(cur[m])).toFixed(1)).join('L');
+  const bankA=`<path d="M${line(p=>p.B)}L${X(hi).toFixed(1)},${Y(0)}L${X(lo).toFixed(1)},${Y(0)}Z" fill="var(--bank)"/>`;
+  const invA=`<path d="M${line(p=>p.T)}L${back(p=>p.B)}Z" fill="var(--inv)" stroke="var(--bg)" stroke-width="1.5" stroke-linejoin="round"/>`;
+  const putL=`<path d="M${line(p=>p.bc+p.ic)}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-dasharray="6 5"/>`;
+  let grid='';for(let v=0;v<=ymax+1e-6;v+=st){const y=Y(v);grid+=`<line x1="${PAD.l}" x2="${W-PAD.r}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${W-PAD.r+6}" y="${y+4}">${K(v)}</text>`}
+  const yrsV=(b-a)/12,step=[1,2,5,10,20].find(z=>yrsV/z<=5)||20;let xl='';
+  for(let y=Math.ceil(a/12/step)*step;y*12<=b;y+=step){if(y===0)continue;xl+=`<text x="${X(y*12)}" y="${H-6}" text-anchor="middle">${BY()+y-1}</text>`}
+  let gl='';
+  if(showGoal){const y=Y(g);gl=`<line x1="${PAD.l}" x2="${W-PAD.r}" y1="${y}" y2="${y}" stroke="var(--acc)" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round"/>`;
+    const m=cur.findIndex(p=>p.T>=g);
+    if(m>=lo&&m<=hi){const x=X(m),right=x>PAD.l+pw*.6;gl+=`<circle cx="${x}" cy="${y}" r="6" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/><text x="${right?x-10:x+10}" y="${y-10}" text-anchor="${right?'end':'start'}" style="fill:var(--acc);font-weight:600">Objetivo en ${at(m).split(' ')[1]}</text>`}
+    else gl+=`<text x="${PAD.l+4}" y="${y-8}" style="fill:var(--acc);font-weight:600">Objetivo ${K(g)}</text>`}
+  let cross='';
+  if(tipM!=null&&tipM>=a&&tipM<=b){const x=X(tipM),p=cur[tipM];cross=`<line x1="${x}" x2="${x}" y1="${PAD.t}" y2="${PAD.t+ph}" stroke="var(--ink)"/><circle cx="${x}" cy="${Y(p.T)}" r="5" fill="var(--ink)" stroke="var(--bg)" stroke-width="2"/>`}
+  svg.innerHTML=`<defs><clipPath id="cp"><rect x="${PAD.l}" y="0" width="${pw}" height="${H}"/></clipPath></defs>${grid}<g clip-path="url(#cp)">${bankA}${invA}${putL}${gl}${cross}</g>${xl}`;
+  const z=N/(b-a||1);
+  $('zReset').style.visibility=z>1.05?'visible':'hidden';
+  $('zHint').textContent=z>1.05?`${BY()+Math.floor(a/12)}–${BY()+Math.ceil(b/12)-1} · doble toque para ver todo`:'Toca o arrastra para ver cada año';
+  if(tipM!=null)showTip(tipM,X(tipM),W);
+}
+function showTip(m,x,W){
+  const p=cur[m];if(!p)return;
+  tip.innerHTML=`<div>${m===0?'Al empezar':at(m)}</div><b>${E(p.T)}</b>
+  <div class="r"><span>Banco</span><span>${E(p.B)}</span></div><div class="r"><span>Inversión</span><span>${E(p.I)}</span></div><div class="r"><span>Has puesto</span><span>${E(p.bc+p.ic)}</span></div><div class="r"><span>Ganado</span><span>+${E(p.bi+p.ig)}</span></div>`;
+  tip.style.opacity=1;const tw=tip.offsetWidth;let left=x+12;if(left+tw>W-4)left=x-tw-12;tip.style.left=Math.max(0,left)+'px';
+}
+const xToM=cx=>{const r=svg.getBoundingClientRect(),pw=r.width-PAD.l-PAD.r;return view[0]+(cx-r.left-PAD.l)/pw*(view[1]-view[0])};
+function scrub(e){tipM=Math.round(Math.min(view[1],Math.max(view[0],xToM(e.clientX))));tipM=Math.max(0,Math.min(N,tipM));draw()}
+function setView(a,b){const span=Math.min(N,Math.max(Math.min(12,N),b-a));if(a<0)a=0;if(a+span>N)a=N-span;view=[a,a+span];view.N=N;draw()}
+const pts=new Map();let pinch=null,lastTap=0;
+svg.addEventListener('pointerdown',e=>{svg.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);
+  if(pts.size===2){const[p,q]=[...pts.values()];pinch={d:Math.abs(p.clientX-q.clientX)||1,m:xToM((p.clientX+q.clientX)/2),v:[...view]}}else scrub(e)});
+svg.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId)&&e.pointerType!=='mouse')return;
+  if(pts.has(e.pointerId))pts.set(e.pointerId,e);
+  if(pinch&&pts.size>=2){const[p,q]=[...pts.values()],d=Math.abs(p.clientX-q.clientX)||1,c=(p.clientX+q.clientX)/2;
+    const span=(pinch.v[1]-pinch.v[0])*pinch.d/d,r=svg.getBoundingClientRect(),f=(c-r.left-PAD.l)/(r.width-PAD.l-PAD.r);
+    setView(pinch.m-f*span,pinch.m-f*span+span)}
+  else if(pts.size===1||e.pointerType==='mouse')scrub(e)});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+  if(e.type==='pointerup'&&e.pointerType!=='mouse'){const t=Date.now();if(t-lastTap<300)setView(0,N);lastTap=t}};
+svg.addEventListener('pointerup',up);svg.addEventListener('pointercancel',up);
+svg.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){tipM=null;tip.style.opacity=0;draw()}});
+svg.addEventListener('dblclick',()=>setView(0,N));
+$('zReset').addEventListener('click',()=>setView(0,N));
+const ro=new ResizeObserver(()=>draw());ro.observe(svg);
+
+const pc=v=>(v>0?'+':'')+v.toFixed(1).replace('.',',')+'%';
+/* ---------- historical range ---------- */
+function ranges(){
+  const el=$('range');
+  if(!wins.length){el.innerHTML='';return}
+  const w=[...wins].sort((a,c)=>a.s[N].T-c.s[N].T),lo=w[0],md=w[Math.floor(w.length/2)],hi=w[w.length-1];
+  const per=x=>`${x.y}–${x.y+s.yrs-1}`;
+  el.innerHTML=`Ojo: el mercado no da lo mismo cada año. Con datos reales desde 1960, en ${w.length} periodos de ${s.yrs} años habrías acabado entre <b>${K(lo.s[N].T)}</b> (${per(lo)}) y <b>${K(hi.s[N].T)}</b> (${per(hi)}); caso medio <b>${K(md.s[N].T)}</b>.`;
+}
+/* ---------- annual bars ---------- */
+const yr=$('yr'),ytip=$('ytip');let yHot=null;
+const partE=()=>live.tr!=null&&live.fx&&live.fx0?((1+live.tr/100)*(live.fx0/live.fx)-1)*100:null;
+const CY0=()=>new Date(live.t).getFullYear();
+const yrsList=()=>{const ys=Object.keys(SPE).map(Number);if(partE()!=null&&CY0()>Y1)ys.push(CY0());return ys};
+const yv=y=>SPE[y]??partE();
+function facts(){
+  const f=(a,b)=>geo(y=>1+SPE[y]/100,a,b),r=(a,b)=>geo(y=>(1+SPE[y]/100)/(1+CPI[y]/100),a,b),c=(a,b)=>geo(y=>1+CPI[y]/100,a,b);
+  const P=v=>v.toFixed(1).replace('.',',')+'%';
+  const ev=Object.entries(SPE),neg=ev.filter(e=>e[1]<0).length,mn=ev.reduce((a,e)=>e[1]<a[1]?e:a),mx=ev.reduce((a,e)=>e[1]>a[1]?e:a);
+  $('facts').innerHTML=[
+    [P(geo(y=>1+SPU[y]/100,1928,Y1)),`al año en dólares, últimos ${Y1-1927} años (1928–${Y1})`],
+    [P(geo(y=>1+SPU[y]/100,Y1-49,Y1)),'al año en dólares, últimos 50 años'],
+    [P(f(Y1-49,Y1)),`al año en euros, 50 años. Descontando la inflación de España: ${P(r(Y1-49,Y1))}`],
+    [P(f(Y1-24,Y1)),`al año en euros, 25 años. Descontando la inflación de España: ${P(r(Y1-24,Y1))}`],
+    [P(c(Y1-49,Y1)),`inflación media en España, 50 años (${Y1-49}–${Y1})`],
+    [P(c(Y1-24,Y1)),`inflación media en España, 25 años (${Y1-24}–${Y1})`],
+    [`${neg} de ${ev.length}`,`años en negativo en euros. Peor: ${mn[0]} (${pc(mn[1])}). Mejor: ${mx[0]} (${pc(mx[1])})`,'w']
+  ].map(x=>`<div class="${x[2]||''}"><b>${x[0]}</b><small>${x[1]}</small></div>`).join('');
+}
+function drawYr(){
+  const W=yr.clientWidth||360,H=yr.clientHeight||210,pl=8,pr=44,pt=10,pb=24,pw=W-pl-pr,ph=H-pt-pb;
+  yr.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  const ys=yrsList(),mx=60,mn=-45,Y=v=>pt+(mx-v)/(mx-mn)*ph,bw=pw/ys.length;
+  const a=s.hist?s.hy:null,b=s.hist?s.hy+s.yrs-1:null,R=rateOf('sp');
+  let g='';for(const v of[-40,-20,0,20,40,60]){g+=`<line x1="${pl}" x2="${W-pr}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'var(--mut)':'var(--line)'}"/><text x="${W-pr+6}" y="${Y(v)+4}">${v>0?'+':''}${v}%</text>`}
+  const bars=ys.map((y,j)=>{const v=yv(y),part=SPE[y]==null,x=pl+j*bw+.75,top=Y(Math.max(0,v)),h=Math.max(1,Math.abs(Y(v)-Y(0)));const dim=a!=null&&(y<a||y>b);
+    return `<rect x="${x.toFixed(1)}" y="${top.toFixed(1)}" width="${Math.max(1,bw-1.5).toFixed(1)}" height="${h.toFixed(1)}" rx="${Math.min(2,bw/3)}" fill="${v>=0?'var(--inv)':'var(--acc)'}" opacity="${dim?.22:part?.5:yHot===y?1:.9}"${yHot===y||part?' stroke="var(--ink)" stroke-width="1.5"':''}${part?' stroke-dasharray="3 2"':''}/>`}).join('');
+  let xl='';for(const y of[1960,1970,1980,1990,2000,2010,2020]){const x=pl+(y-ys[0]+.5)*bw;xl+=`<text x="${x}" y="${H-6}" text-anchor="middle">${y}</text>`}
+  const ry=Y(R);
+  yr.innerHTML=g+bars+`<line x1="${pl}" x2="${W-pr}" y1="${ry}" y2="${ry}" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="5 4"/><text x="${pl+4}" y="${ry-6}" style="fill:var(--ink);font-weight:600">Media fija que usas: ${R}%</text>`+xl;
+  if(yHot!=null){const j=ys.indexOf(yHot),x=pl+(j+.5)*bw;ytip.innerHTML=SPE[yHot]==null?`<div>${yHot} · en curso</div><b>${pc(yv(yHot))} en €</b><div class="r"><span>En dólares</span><span>${pc(live.tr)}</span></div><div class="r"><span>Inflación España</span><span>${pc(live.hicp)} (${live.hicpM})</span></div>`:`<div>${yHot}</div><b>${pc(SPE[yHot])} en €</b><div class="r"><span>En dólares</span><span>${pc(SPU[yHot])}</span></div><div class="r"><span>Inflación España</span><span>${pc(CPI[yHot])}</span></div>`;ytip.style.opacity=1;const tw=ytip.offsetWidth;let l=x+10;if(l+tw>W-4)l=x-tw-10;ytip.style.left=Math.max(0,l)+'px'}
+  else ytip.style.opacity=0;
+}
+const yPick=e=>{const r=yr.getBoundingClientRect(),ys=yrsList(),j=Math.floor((e.clientX-r.left-8)/((r.width-52)/ys.length));yHot=ys[Math.max(0,Math.min(ys.length-1,j))];drawYr()};
+yr.addEventListener('pointerdown',yPick);yr.addEventListener('pointermove',e=>{if(e.pointerType==='mouse'||e.buttons)yPick(e)});
+yr.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){yHot=null;drawYr()}});
+const ro2=new ResizeObserver(()=>drawYr());ro2.observe(yr);
+facts();
+
+/* ---------- tax box ---------- */
+function taxBox(TP,p){
+  const el=$('taxBox');
+  if(!s.tax){el.innerHTML='<p class="mut">Activa la casilla para ver cuánto se queda Hacienda al sacar las ganancias.</p>';return}
+  const sv=TP.all-TP.tax;
+  el.innerHTML=`<p class="goalmsg">Ganancia de la inversión: <b>${E(TP.g)}</b>. IRPF a pagar: <b>${E(TP.tax)}</b>${TP.n>1?` (${E(TP.tax/TP.n)} al año durante ${TP.n} años)`:''}.${TP.n>1&&sv>1?` Sacándolo todo de golpe pagarías ${E(TP.all)}: <b>te ahorras ${E(sv)}</b>.`:''}${TP.n===1&&TP.g>6000?' Repartir la retirada en varios años suele salir más barato.':''}</p>
+  <div class="scroll"><table class="taxt"><thead><tr><th>Tramo de ganancia${TP.n>1?' por año':''}${s.infl?` (€ de ${BY()+s.yrs-1})`:''}</th><th>Tipo</th><th>Base</th><th>IRPF</th></tr></thead><tbody>${TP.rows.map(x=>`<tr><td>${K(x.lo)}–${x.l===Infinity?'más':K(x.l)}</td><td>${Math.round(x.r*100)}%</td><td>${E(x.b)}</td><td>${E(x.t)}</td></tr>`).join('')}</tbody></table></div>
+  <p class="note">Escala estatal del ahorro 2026: 19% hasta 6.000 €, 21% hasta 50.000 €, 23% hasta 200.000 €, 27% hasta 300.000 € y 30% a partir de ahí. Solo tributa la ganancia, no lo que aportaste. Los tramos no suben con la inflación, así que se calculan sobre euros de cada momento${s.infl?' y aquí se muestran en euros de hoy':''}. Al repartir en varios años no se cuenta lo que siga creciendo mientras tanto.</p>`;
+}
+
+/* ---------- live data ---------- */
+const LKEY='invierte.live',YH={'User-Agent':'Mozilla/5.0'},YF='https://query1.finance.yahoo.com/v8/finance/chart/';
+const getJ=async(u,h)=>{const c=new AbortController(),tm=setTimeout(()=>c.abort(),10000);try{const r=await fetch(u,{signal:c.signal,headers:h||{}});if(!r.ok)throw new Error(r.status);return await r.json()}finally{clearTimeout(tm)}};
+function applyLive(L){
+  for(const[y,v]of Object.entries(L.cpi||{}))if(+y>2025)CPI[y]=v;
+  for(const[y,v]of Object.entries(L.spu||{}))if(+y>2025)SPU[y]=v;
+  for(const[y,v]of Object.entries(L.fxe||{}))if(+y>2025)FXE[y]=v;
+  rebuild();
+  FORE={...FORE0};for(const[y,v]of Object.entries(L.fore||{}))if(+y>=START&&BDE[y]==null)FORE[y]=v;
+}
+async function refresh(manual){
+  $('lvS').textContent='Actualizando…';
+  const r=await Promise.allSettled([
+    getJ(YF+'%5EGSPC?range=ytd&interval=1wk',YH),
+    getJ(YF+'EURUSD%3DX?range=10y&interval=1mo',YH),
+    getJ(YF+'%5ESP500TR?range=10y&interval=1mo',YH),
+    getJ('https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/prc_hicp_minr?geo=ES&coicop18=TOTAL&unit=RCH_A&lastTimePeriod=1'),
+    getJ('https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV?lastNObservations=1&format=jsondata'),
+    getJ('https://api.worldbank.org/v2/country/ESP/indicator/FP.CPI.TOTL.ZG?format=json&mrv=8'),
+    getJ('https://www.imf.org/external/datamapper/api/v1/PCPIPCH/ESP')]);
+  const L={...live,cpi:{...(live.cpi||{})},spu:{...(live.spu||{})},fxe:{...(live.fxe||{})},fore:{...(live.fore||{})}};let ok=0;
+  const yearEnd=(j)=>{const q=j.chart.result[0],ts=q.timestamp,cl=q.indicators.quote[0].close,last={},mon={};ts.forEach((x,k)=>{if(cl[k]==null)return;const d=new Date(x*1000),y=d.getUTCFullYear();last[y]=cl[k];mon[y+'-'+d.getUTCMonth()]=cl[k]});return{last,mon,meta:q.meta}};
+  const cyr=new Date().getFullYear();
+  try{if(r[0].status==='fulfilled'){const q=r[0].value.chart.result[0],m=q.meta;L.sp=m.regularMarketPrice;L.sp0=m.chartPreviousClose;L.hi=m.fiftyTwoWeekHigh;L.lo=m.fiftyTwoWeekLow;L.chg=m.regularMarketChangePercent??null;L.line=q.indicators.quote[0].close.filter(x=>x!=null).map(x=>+x.toFixed(1));ok++}}catch(e){}
+  try{if(r[1].status==='fulfilled'){const{last,mon,meta}=yearEnd(r[1].value);L.fx=meta.regularMarketPrice;L.fx0=last[cyr-1]??L.fx0;
+    const by={};for(const[k,v]of Object.entries(mon)){const y=+k.split('-')[0];(by[y]=by[y]||[]).push(v)}
+    for(const[y,a]of Object.entries(by))if(+y<cyr&&a.length>=11)L.fxe[y]=+(a.length/a.reduce((x,c)=>x+c,0)).toFixed(4);ok++}}catch(e){}
+  try{if(r[2].status==='fulfilled'){const{last}=yearEnd(r[2].value);for(const y of Object.keys(last).map(Number))if(y<cyr&&last[y-1])L.spu[y]=+((last[y]/last[y-1]-1)*100).toFixed(2);if(last[cyr]&&last[cyr-1])L.tr=+((last[cyr]/last[cyr-1]-1)*100).toFixed(2);ok++}}catch(e){}
+  try{if(r[3].status==='fulfilled'){const j=r[3].value,ix=j.dimension.time.category.index,k=Object.keys(ix).sort().pop(),v=j.value[ix[k]];if(v!=null){L.hicp=v;L.hicpM=k;ok++}}}catch(e){}
+  try{if(r[4].status==='fulfilled'){const o=Object.values(r[4].value.dataSets[0].series)[0].observations,v=o[Object.keys(o).pop()][0];if(v!=null){L.dfr=v;ok++}}}catch(e){}
+  try{if(r[5].status==='fulfilled'){for(const o of r[5].value[1]||[])if(o.value!=null)L.cpi[o.date]=+o.value.toFixed(2);ok++}}catch(e){}
+  try{if(r[6].status==='fulfilled'){const v=r[6].value.values.PCPIPCH.ESP;for(const[y,x]of Object.entries(v))if(+y>=cyr)L.fore[y]=+(+x).toFixed(1);ok++}}catch(e){}
+  if(ok){L.t=new Date().toISOString();L.src='live';live=L;try{localStorage.setItem(LKEY,JSON.stringify(L))}catch(e){}applyLive(L);facts();update()}
+  else{live.src=live.src==='live'?'cache':live.src}
+  renderLive(ok);
+}
+function renderLive(ok){
+  const P1=v=>v==null?'–':(v>0?'+':'')+v.toFixed(1).replace('.',',')+'%',t=new Date(live.t);
+  const when=t.toLocaleString('es-ES',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+  const on=live.src==='live';
+  $('lvS').textContent=on?`En vivo · actualizado ${when}`:`Sin conexión: últimos datos del ${when}`;
+  $('lvP').textContent=live.sp.toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const ytd=(live.sp/live.sp0-1)*100,ytdE=live.fx0?((live.sp/live.fx)/(live.sp0/live.fx0)-1)*100:null,dd=(live.sp/live.hi-1)*100;
+  $('lvC').innerHTML=live.chg!=null?`<span class="${live.chg>=0?'up':'dn'}">${P1(live.chg)} hoy</span>`:'';
+  $('lvG').innerHTML=[[P1(ytd),`en ${t.getFullYear()} en $`],[P1(ytdE),`en ${t.getFullYear()} en €`],[P1(dd),'desde su máximo'],[live.fx.toFixed(4).replace('.',','),'dólares por euro'],[String(live.hicp).replace('.',',')+'%',`inflación España (${live.hicpM})`],[String(live.dfr).replace('.',',')+'%','tipo BCE']].map(x=>`<div><span>${x[0]}</span><small>${x[1]}</small></div>`).join('');
+  const L=live.line||[],w=130,h=44;if(L.length>1){const mn=Math.min(...L),mx=Math.max(...L);$('lvL').innerHTML=`<path d="M${L.map((v,k)=>(k/(L.length-1)*w).toFixed(1)+','+(h-3-(v-mn)/(mx-mn||1)*(h-6)).toFixed(1)).join('L')}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>`}
+}
+function bootLive(){
+  try{const c=JSON.parse(localStorage.getItem(LKEY)||'null');if(c&&c.t>live.t){live={...SNAP,...c,src:'cache'};applyLive(live);facts()}}catch(e){}
+  renderLive(0);
+  refresh();
+  setInterval(()=>{if(document.visibilityState!=='hidden')refresh()},15*60*1000);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&Date.now()-new Date(live.t)>5*60*1000)refresh()});
+}
+
+/* ---------- goal ---------- */
+let need=null;
+function goal(d,b,i){
+  const G=num(s.goal),R=rateOf(s.idx),Nt=s.ty*12,yr=y=>BY()+y-1,ageAt=y=>s.age+(s.start-NOW.getFullYear())+y,nt=` (${s.infl?'€ de hoy':'€ de cada año'}${s.tax?', ya descontado el IRPF':''})`;
+  {const c=Array.from({length:s.ty},(_,k)=>1+infAt(BY()+k)/100).reduce((x,v)=>x*v,1);
+   $('goalEq').textContent=!G?'':s.infl?`Cuenta la inflación: ${E(G)} de hoy serán unos ${K(G*c)} en ${yr(s.ty)}. Es lo que necesitas para comprar lo mismo que hoy.`:`Sin contar inflación: ${E(G)} en ${yr(s.ty)} equivaldrán a unos ${K(G/c)} de hoy.`}
+  if(!G){$('ans').textContent='–';$('ansSub').textContent='Escribe cuánto quieres tener.';$('gMsg').textContent='';$('gApply').hidden=true;return}
+  {const fin=netAt(cur[N]);
+   $('ansL').textContent=`Al jubilarte, a los ${s.ret} (en ${yr(s.ty)}), tendrás`;$('ans').textContent=K(fin);
+   $('ansSub').textContent=(yN===0?'Ya tienes tu objetivo con lo ahorrado.':yN!=null&&yN<=s.ty?`Alcanzas tu objetivo de ${K(G)} a los ${ageAt(yN)} años, en ${yr(yN)}.`:`Te faltan ${K(Math.max(0,G-fin))} para tu objetivo de ${K(G)}.`)+` Metiendo ${E(i)} al mes en inversión y ${E(b)} en el banco${nt}.`}
+  const jub=`al jubilarte (a los ${s.ret}, en ${yr(s.ty)})`,why=`${s.infl?'contando la inflación':''}${s.infl&&s.tax?' y ':''}${s.tax?'después de IRPF':''}`;
+  need=solveNeed(d);
+  if(need===0)$('gMsg').innerHTML=s.auto?`Ajustado: no necesitas invertir; con lo que guardas en el banco ya lo tendrías ${jub}${why?', '+why:''}.`:`Lo tendrías ${jub} aunque lo guardaras todo en el banco.`;
+  else if(need==null)$('gMsg').innerHTML=`Para tenerlo ${jub}${why?', '+why+',':''} no basta ni invirtiendo todo lo libre (${E(d)}/mes). Baja el objetivo, reduce gastos o retrasa la jubilación.`;
+  else if(s.auto&&Math.abs(need-i)<1)$('gMsg').innerHTML=`Ajustado: inviertes <b>${E(need)}/mes</b> para tenerlo ${jub}${why?', '+why:''}. El resto, ${E(Math.max(0,d-need))}, va al banco.`;
+  else if(s.auto)$('gMsg').innerHTML=`Vas sobrado: con ${E(need)}/mes ya lo tendrías ${jub}${why?', '+why:''}. Inviertes ${E(i)}, así que llegarás antes.`;
+  else $('gMsg').innerHTML=yN!=null&&yN<=s.ty?`Vas sobrado. Para tenerlo justo ${jub} bastaría con invertir <b>${E(need)}/mes</b>.`:`No llegas a tiempo: para tenerlo ${jub}${why?', '+why+',':''} necesitas invertir <b>${E(need)}/mes</b>; ahora inviertes ${E(i)}.`;
+  $('gApply').hidden=s.auto||need==null||need===0||Math.abs(need-i)<1;$('gApply').textContent=need!=null&&need<i?'Invertir solo lo necesario':'Invertir lo necesario';
+}
+$('gApply').addEventListener('click',()=>{if(need==null)return;s.auto=true;$('auto').checked=true;update()});
+$('auto').addEventListener('change',e=>set('auto',e.target.checked));
+
+/* ---------- results ---------- */
+function results(b,i){
+  const p=cur[N],ix=IDX.find(x=>x.k===s.idx),yE=BY()+s.yrs-1;
+  const gain=p.bi+p.ig,TP=taxPlan(p),tx=TP.tax,g0=s.tax?(()=>{s.tax=false;const r=sim(Rcur(),i,b,N)[N];s.tax=true;return r})():p,bTax=Math.max(0,g0.B-p.B);
+  const L=(k,v,c='')=>`<div class="l"><span>${k}</span><b class="${c}">${v}</b></div>`;
+  $('resS').textContent=s.hist?`Resultado real ${s.hy}–${yE}${s.infl?' · € de '+s.hy:''}`:`Resultado en ${yE}${s.infl?' · € de hoy':''}`;
+  $('res').innerHTML=`
+  <div class="card"><h3><i class="dot" style="background:var(--inv)"></i>Inversión · ${ix.n}</h3>${L('Cada mes',E(i)+' × '+s.yrs+' años')}${L('Aportado',E(p.ic))}${L('Ganado en inversión','+'+E(p.ig),'gain')}${L('Valor final',E(p.I))}</div>
+  <div class="card"><h3><i class="dot" style="background:var(--bank)"></i>Banco · ${num(s.bank)}% TAE</h3>${L('Cada mes',E(b)+' × '+s.yrs+' años')}${L('Aportado',E(p.bc))}${L(s.tax?'Ganado en el banco (neto)':'Ganado en el banco','+'+E(p.bi))}${L('Saldo final',E(p.B))}</div>
+  <div class="card tot"><h3>${s.tax?'Te quedas, después de impuestos':'Total, antes de impuestos'}</h3><div class="huge">${E(p.T-tx)}</div>${s.tax?`${L('Antes de impuestos',E(g0.T))}<div class="min">${L('IRPF de los intereses del banco','−'+E(bTax))}${L('IRPF al vender la inversión','−'+E(tx))}</div>${L('Total en impuestos','−'+E(bTax+tx))}<hr>`:''}${L('Has puesto tú',E(p.bc+p.ic))}${L(s.tax?'Ganado limpio':'Ganado','+'+E(p.T-tx-p.bc-p.ic))}<div class="min" style="font-size:13px;margin-top:6px">${s.infl?'En euros de hoy (descontada la inflación).':'En euros de '+yE+', sin descontar inflación.'}${s.tax?'':' Activa «Descontar impuestos» para ver lo que te quedarías.'}</div></div>`;
+  taxBox(TP,p);
+  $('bY').textContent=`${s.tax?'Te quedas':'Patrimonio'} en ${yE}${s.infl?' (€ de hoy)':''}`;$('bTot').textContent=K(p.T-tx);$('bGain').textContent=E(i);$('bGL').textContent=s.auto?'Inviertes al mes (ajustado)':'Inviertes al mes';
+  let rows='';for(let y=1;y<=s.yrs;y++){const q=cur[y*12];rows+=`<tr><td>${BY()+y-1}</td><td>${E(q.B)}</td><td>${E(q.I)}</td><td>${E(q.bi+q.ig)}</td><td>${E(q.T)}</td></tr>`}
+  $('tbl').innerHTML=`<thead><tr><th>Año</th><th>Banco</th><th>Inversión</th><th>Ganado</th><th>Total</th></tr></thead><tbody>${rows}</tbody>`;
+  $('note').textContent=`${s.hist?'Modo histórico: rentabilidad real del S&P 500 cada año, convertida a euros, e inflación real de España (IPC). ':''}S&P 500 con datos reales 1960–2025 en euros. MSCI World (≈8%), Nasdaq 100 (≈12%) e IBEX 35 (≈6,5%) son medias aproximadas en su moneda, sin serie histórica cargada. Sin comisiones; puedes cambiar las cifras en Ajustes. Rentabilidades pasadas no garantizan resultados futuros. Capitalización mensual; el banco usa el interés que pongas en Ajustes.${s.tax?' IRPF: escala estatal del ahorro 2026 (19–30%); los intereses del banco tributan cada año con la escala (19% hasta 6.000 € de intereses, luego 21–30%), la ganancia de la inversión al retirar. Las comunidades autónomas pueden variar algo.':''}`;
+}
+
+/* ---------- events ---------- */
+const set=(k,v)=>{s[k]=v;update()};
+$('sal').addEventListener('input',e=>set('sal',num(e.target.value)));
+$('gross').addEventListener('input',e=>set('gross',num(e.target.value)));
+$('sMG').addEventListener('click',()=>set('salMode','gross'));
+$('sMN').addEventListener('click',()=>{s.salMode='net';$('sal').value=s.sal;update()});
+$('gastos').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(!s.g[i])return;s.g[i][t.dataset.f]=t.dataset.f==='v'?num(t.value):t.value;update()});
+$('gastos').addEventListener('click',e=>{const i=e.target.dataset.del;if(i==null)return;s.g.splice(+i,1);drawGastos();update()});
+$('addG').addEventListener('click',()=>{s.g.push({n:'Nuevo gasto',v:0});drawGastos();update();const n=$('gn'+(s.g.length-1));n.focus();n.select()});
+$('slider').addEventListener('input',e=>{manual();const v=num(e.target.value);if(s.mode==='pct')s.pct=v;else s.eur=v;update(true)});
+const manual=()=>{if(s.auto){s.auto=false;$('auto').checked=false}};
+const setBank=v=>{manual();const{d}=alloc();v=Math.min(d,Math.max(0,v));if(s.mode==='pct')s.pct=d?v/d*100:0;else s.eur=v;update()};
+$('inB').addEventListener('input',e=>setBank(num(e.target.value)));
+$('inI').addEventListener('input',e=>setBank(alloc().d-num(e.target.value)));
+$('mEur').addEventListener('click',()=>{if(s.mode==='eur')return;const{b}=alloc();s.mode='eur';s.eur=Math.round(b);update()});
+$('mPct').addEventListener('click',()=>{if(s.mode==='pct')return;const{b,d}=alloc();s.mode='pct';s.pct=d?Math.round(b/d*100):0;update()});
+$('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&!c.disabled)set('idx',c.dataset.k)});
+$('iPrev').addEventListener('click',()=>set('infMode','prev'));
+$('iFix').addEventListener('click',()=>set('infMode','fix'));
+$('wy').addEventListener('input',e=>set('wy',+e.target.value));
+$('dfrB').addEventListener('click',()=>{s.bank=live.dfr;$('bankR').value=s.bank;update()});
+$('lvR').addEventListener('click',()=>refresh(true));
+for(const k of['age','ret'])$(k).addEventListener('change',e=>{s[k]=num(e.target.value);tipM=null;tip.style.opacity=0;update();e.target.value=s[k]});
+$('start').addEventListener('change',e=>{s.start=num(e.target.value);update();e.target.value=s.start});
+$('goal').addEventListener('input',e=>set('goal',num(e.target.value)));
+$('bankR').addEventListener('input',e=>set('bank',num(e.target.value)));
+for(const id of['idxR','idxR2'])$(id).addEventListener('input',e=>{s.rates[s.idx]=num(e.target.value);update()});
+for(const k of['p0b','p0i','ir'])$(k).addEventListener('input',e=>set(k,num(e.target.value)));
+for(const k of['infl','tax','idxC'])$(k).addEventListener('change',e=>set(k,e.target.checked));
+$('resetAll').addEventListener('click',()=>{s=structuredClone(DEF);tipM=null;fill();update()});
+$('barIn').addEventListener('click',()=>{$('resD').open=true;$('resD').scrollIntoView({behavior:'smooth'})});
+$('barIn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('barIn').click()}});
+
+/* ---------- boot ---------- */
+const start=d=>{
+  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
+  if(d&&d.s)s=Object.assign(structuredClone(DEF),d.s);
+  s.rates=Object.assign({},DEF.rates,s.rates);
+  fill();update();bootLive();
+};
+window.claude?.hot?.snapshot?.(()=>({s}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

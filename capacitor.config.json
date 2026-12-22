@@ -1,0 +1,13 @@
+{
+  "appId": "com.invierte.app",
+  "appName": "Invierte",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#ffffff"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
+}
