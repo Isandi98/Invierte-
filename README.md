@@ -30,3 +30,9 @@ La app pide al abrirse, cada 15 min y al volver a primer plano (CapacitorHttp ac
 
 Sin conexión usa la última copia guardada o la foto de datos incluida (`SNAP` en `www/index.html`).
 Previsiones fijas a revisar cada trimestre: `FORE0` y `BDE` (Banco de España, dic 2026).
+
+## Modelo de cálculo
+
+- Rentabilidades por defecto prudentes (S&P 500 y MSCI World 6,5 %, Nasdaq 100 8 %, IBEX 5 %) y comisión del fondo (TER 0,2 %) restada cada año. Referencia real: S&P 500 en euros, 5,4 % real anual 2001–2025 y 5,9 % 1960–2025.
+- Probabilidad de llegar al objetivo: Monte Carlo (400 trayectorias) que remuestrea los años reales 1960–hoy del S&P 500 en euros, deflactados con el IPC de España, centradas en la rentabilidad elegida; la inflación sigue la previsión oficial. «Ajustar mi inversión» apunta a la seguridad elegida (50/80/90 %, por defecto 80 %).
+- IRPF: escala catalana 2026 (9,5–25,5 %), ahorro 19–30 %, Seguridad Social 6,5 %.

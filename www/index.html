@@ -181,7 +181,8 @@ th{color:var(--mut);font-weight:500}
     <div class="lbl"><label for="p0b"><b>Y en el banco</b> <span class="mut">ahorrado</span></label><div class="money"><input id="p0b" type="number" inputmode="decimal" min="0" step="500"></div></div>
     <div class="lbl"><label for="age"><b>Tengo</b> <span class="mut">años</span></label><input id="age" type="number" inputmode="numeric" min="16" max="80" step="1"></div>
     <div class="lbl"><label for="ret"><b>Me jubilo a los</b> <span class="mut" id="retL"></span></label><input id="ret" type="number" inputmode="numeric" min="40" max="80" step="1"></div>
-    <div class="ans"><small class="mut" id="ansL">Lo consigues</small><div class="big" id="ans">–</div><div class="mut" id="ansSub"></div></div>
+    <div class="ans"><small class="mut" id="ansL">Lo consigues</small><div class="big" id="ans">–</div><div class="mut" id="ansSub"></div>
+      <p class="goalmsg" id="prob" style="margin:10px 0 0"></p></div>
     <div class="tog" style="margin-top:14px"><label for="auto"><b>Ajustar mi inversión al objetivo</b><small>Si cambias inflación, impuestos, índice o gastos, recalcula cuánto invertir para llegar al jubilarte</small></label><input type="checkbox" class="sw" id="auto"></div>
     <div class="goalmsg" id="gMsg"></div>
     <button class="cta" id="gApply" type="button">Invertir lo necesario</button>
@@ -289,6 +290,9 @@ th{color:var(--mut);font-weight:500}
     <summary>Ajustes de cálculo</summary>
     <div class="body">
       <div class="lbl"><label for="bankR">Interés del banco (TAE)</label><div class="money pct"><input id="bankR" type="number" inputmode="decimal" step="0.1" min="0"></div></div>
+      <div class="lbl"><label for="fee">Comisión anual del fondo (TER)</label><div class="money pct"><input id="fee" type="number" inputmode="decimal" step="0.05" min="0"></div></div>
+      <div class="row" style="margin-bottom:10px"><span>Seguridad del plan</span><div class="seg" role="group" aria-label="Seguridad del plan"><button type="button" id="c50">Medio 50%</button><button type="button" id="c80">80%</button><button type="button" id="c90">90%</button></div></div>
+      <p class="mut" style="margin:0 0 10px">Con «Ajustar mi inversión» se calcula lo que necesitas para llegar con esa probabilidad, no solo en el caso medio.</p>
       <div class="hint"><span id="dfrT"></span><button type="button" id="dfrB">Usar</button></div>
       <div class="lbl"><label for="idxR" id="idxRL">Rentabilidad anual</label><div class="money pct"><input id="idxR" type="number" inputmode="decimal" step="0.1"></div></div>
       <div class="row" style="margin-bottom:10px"><span>Inflación futura</span><div class="seg" role="group" aria-label="Inflación futura"><button type="button" id="iPrev">Previsión oficial</button><button type="button" id="iFix">Fija</button></div></div>
@@ -321,12 +325,12 @@ const SNAP={t:'2026-12-22T18:25:00Z',sp:7299.98,sp0:6845.5,chg:-0.67,hi:7844.52,
 let live={...SNAP};
 const geo=(f,a,b)=>{let g=1;for(let y=a;y<=b;y++)g*=f(y);return(Math.pow(g,1/(b-a+1))-1)*100};
 const IDX=[
-  {k:'sp',n:'S&P 500',r:8},
-  {k:'msci',n:'MSCI World',r:8},
-  {k:'ndx',n:'Nasdaq 100',r:12},
-  {k:'ibex',n:'IBEX 35',r:6.5}];
+  {k:'sp',n:'S&P 500',r:6.5},
+  {k:'msci',n:'MSCI World',r:6.5},
+  {k:'ndx',n:'Nasdaq 100',r:8},
+  {k:'ibex',n:'IBEX 35',r:5}];
 const DEF={sal:2400,g:[{n:'Alquiler',v:850},{n:'Comida',v:320},{n:'Transporte',v:80},{n:'Luz, agua, internet',v:120},{n:'Ocio',v:180},{n:'Suscripciones',v:30}],
-  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:8,msci:8,ndx:12,ibex:6.5},bank:2,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:true,gross:32000,salMode:'gross',v:8};
+  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:6.5,msci:6.5,ndx:8,ibex:5},fee:0.2,conf:80,bank:1.15,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:true,gross:32000,salMode:'gross',v:10};
 const NOW=new Date(),START=NOW.getFullYear()+1;
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const START0=NOW.getMonth()>=10?NOW.getFullYear()+1:NOW.getFullYear();
@@ -353,7 +357,7 @@ function sim(R,inv,bank,N){
   const P=typeof R==='object'?R:{r:R},rb=Math.pow(1+num(s.bank)/100,1/12)-1,by=BY();
   let B=num(s.p0b),I=num(s.p0i),cb=B,ci=I,f=1,fi=1,yi=0;const out=[],stop=CY()*12;
   for(let m=0;m<=N;m++){
-    if(m>0){const y=Math.floor((m-1)/12),ann=P.ret?.[y]??P.r,ri=Math.pow(1+ann/100,1/12)-1;
+    if(m>0){const y=Math.floor((m-1)/12),ann=P.ret?.[y]??P.r,ri=Math.pow((1+ann/100)*(1-num(s.fee)/100),1/12)-1;
       fi*=Math.pow(1+(P.inf?.[y]??infAt(by+y))/100,1/12);if(s.infl)f=fi;
       const k=s.idxC?fi:1,on=m<=stop,cB=on?bank*k:0,cI=on?inv*k:0;
       const ib=B*rb;yi+=ib;B=B+ib+cB;I=I*(1+ri)+cI;cb+=cB;ci+=cI;
@@ -377,16 +381,37 @@ function netFromGross(g){g=Math.max(0,g);const ss=Math.min(g,61214.4)*.065,rn=Ma
 const taxPlan=p=>{const n=Math.max(1,s.wy|0),g=Math.max(0,p.ig*p.f),per=g/n;return{n,g:g/p.f,per:per/p.f,tax:s.tax?taxOn(per)*n/p.f:0,all:taxOn(g)/p.f,rows:BR.map(([l,r],i)=>{const lo=i?BR[i-1][0]:0,b=Math.max(0,Math.min(per,l)-lo);return{lo,l,r,b,t:b*r*n}}).filter(x=>x.b>0)}};
 const netAt=p=>p.T-(s.tax?taxPlan(p).tax:0);
 const setInv=(d,inv)=>{inv=Math.min(d,Math.max(0,inv));if(s.mode==='pct')s.pct=d?(d-inv)/d*100:0;else s.eur=d-inv};
-// smallest monthly investment (rest to bank) that reaches the goal, net of IRPF if on, at retirement; 0 = bank alone is enough, null = unreachable
-function solveNeed(d){const G=num(s.goal),R=rateOf(s.idx),Nt=s.ty*12;if(!G)return null;const f=x=>netAt(sim(R,x,d-x,Nt)[Nt])-G;
-  if(f(0)>=0)return 0;if(d<=0||f(d)<0)return null;let lo=0,hi=d;for(let k=0;k<24;k++){const m=(lo+hi)/2;if(f(m)>=0)hi=m;else lo=m}return Math.min(d,Math.ceil(hi))}
+const conf=()=>Math.min(95,Math.max(50,num(s.conf)||80));
+// Monte Carlo: 400 trayectorias que remuestrean los años reales 1960–hoy del S&P 500 en € descontada la inflación de España (misma semilla siempre).
+// Se desplazan para que su media coincida con la rentabilidad que pongas; la inflación sigue la previsión oficial.
+const MCN=400,MCU=(()=>{let a=20260101;const r=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};return Array.from({length:MCN},()=>Array.from({length:61},r))})();
+function mcSorted(R,inv,bank,Nm){
+  const ys=Object.keys(SPE).map(Number),by=BY(),ny=Math.ceil(Nm/12),RL=ys.map(y=>Math.log((1+SPE[y]/100)/(1+CPI[y]/100))),m0=RL.reduce((a,c)=>a+c,0)/RL.length;
+  const pi=[];for(let y=0;y<ny;y++)pi.push(1+infAt(by+y)/100);
+  const c=Math.log(1+R/100)-pi.reduce((a,x)=>a+Math.log(x),0)/ny-m0,fee=1-num(s.fee)/100,rb=Math.pow(1+num(s.bank)/100,1/12)-1,fim=pi.map(x=>Math.pow(x,1/12)),tx=s.tax,ic=s.idxC,inf=s.infl,out=[];
+  for(let p=0;p<MCN;p++){
+    const u=MCU[p],rm=[];for(let y=0;y<ny;y++)rm.push(Math.pow(Math.exp(RL[Math.floor(u[y%61]*RL.length)]+c)*pi[y]*fee,1/12)-1);
+    let B=num(s.p0b),I=num(s.p0i),ci=I,f=1,fi=1,yi=0;
+    for(let m=1;m<=Nm;m++){const y=(m-1)/12|0;fi*=fim[y];if(inf)f=fi;const k=ic?fi:1,ib=B*rb;yi+=ib;B+=ib+bank*k;I=I*(1+rm[y])+inv*k;ci+=inv*k;if(tx&&m%12===0){B-=taxOn(yi);yi=0}}
+    out.push(netAt({T:(B+I)/f,ig:(I-ci)/f,f}));
+  }
+  return out.sort((a,b)=>a-b)}
+const mcQ=(a,c)=>a[Math.min(a.length-1,Math.max(0,Math.floor((1-c/100)*a.length)))];
+// final net value reached with conf% probability (conf 50 = central case)
+const sure=(R,x,d,Nt)=>conf()<=50?netAt(sim(R,x,d-x,Nt)[Nt]):mcQ(mcSorted(R,x,d-x,Nt),conf());
+// smallest monthly investment (rest to bank) that reaches the goal with conf% probability, net of IRPF if on, at retirement; 0 = bank alone is enough, null = unreachable
+function solveNeed(d){const G=num(s.goal),R=rateOf(s.idx),Nt=s.ty*12;if(!G)return null;
+  const key=JSON.stringify([d,G,s.idx,R,s.bank,s.fee,conf(),s.ty,s.start,s.infMode,s.ir,s.idxC,s.infl,s.tax,s.wy,s.p0b,s.p0i,FORE,Y1]);if(solveNeed.k===key)return solveNeed.v;
+  const f=x=>sure(R,x,d,Nt)-G;let v;
+  if(f(0)>=0)v=0;else if(d<=0||f(d)<0)v=null;else{let lo=0,hi=d;for(let k=0;k<22;k++){const m=(lo+hi)/2;if(f(m)>=0)hi=m;else lo=m}v=Math.min(d,Math.ceil(hi))}
+  solveNeed.k=key;solveNeed.v=v;return v}
 
 /* ---------- inputs ---------- */
 function drawGastos(){
   $('gastos').innerHTML=s.g.map((g,i)=>`<div class="exp"><input type="text" id="gn${i}" data-i="${i}" data-f="n" value="${esc(g.n)}" aria-label="Concepto"><div class="money"><input type="number" inputmode="decimal" id="gv${i}" data-i="${i}" data-f="v" value="${esc(g.v)}" aria-label="Importe de ${esc(g.n)}"></div><button class="del" type="button" data-del="${i}" aria-label="Eliminar ${esc(g.n)}">×</button></div>`).join('');
 }
 function fill(){
-  $('sal').value=s.sal;$('gross').value=s.gross;$('auto').checked=s.auto;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('p0b').value=s.p0b;$('p0i').value=s.p0i;
+  $('sal').value=s.sal;$('gross').value=s.gross;$('auto').checked=s.auto;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('fee').value=s.fee;$('p0b').value=s.p0b;$('p0i').value=s.p0i;
   $('infl').checked=s.infl;$('idxC').checked=s.idxC;$('ir').value=s.ir;$('tax').checked=s.tax;
   drawGastos();
 }
@@ -425,6 +450,7 @@ function update(fromSlider){
   $('idxN').textContent=s.idxC?`En euros de hoy: cada año lo subes con la inflación, como tu sueldo (en ${BY()+10} serán unos ${E(i*Array.from({length:10},(_,k)=>1+infAt(BY()+k)/100).reduce((x,c)=>x*c,1))} al mes de inversión).`:'Cantidad fija: no la subes nunca, aunque haya inflación.';
   $('pBank').textContent=(d?Math.round(b/d*100):0)+'% del disponible';$('pInv').textContent=(d?Math.round(i/d*100):0)+'% del disponible';
   // chips with final values per index
+  for(const c of[50,80,90])$('c'+c).setAttribute('aria-pressed',conf()===c);
   $('iPrev').setAttribute('aria-pressed',s.infMode!=='fix');$('iFix').setAttribute('aria-pressed',s.infMode==='fix');$('irW').hidden=s.infMode!=='fix';
   const P1=v=>String(v).replace('.',',')+'%';
   const fy=Object.keys(FORE).map(Number).filter(y=>y>=START).sort((a,c)=>a-c);
@@ -626,11 +652,12 @@ function goal(d,b,i){
   const G=num(s.goal),R=rateOf(s.idx),Nt=s.ty*12,yr=y=>BY()+y-1,ageAt=y=>s.age+(s.start-NOW.getFullYear())+y,nt=` (${s.infl?'€ de hoy':'€ de cada año'}${s.tax?', ya descontado el IRPF':''})`;
   {const c=Array.from({length:s.ty},(_,k)=>1+infAt(BY()+k)/100).reduce((x,v)=>x*v,1);
    $('goalEq').textContent=!G?'':s.infl?`Cuenta la inflación: ${E(G)} de hoy serán unos ${K(G*c)} en ${yr(s.ty)}. Es lo que necesitas para comprar lo mismo que hoy.`:`Sin contar inflación: ${E(G)} en ${yr(s.ty)} equivaldrán a unos ${K(G/c)} de hoy.`}
-  if(!G){$('ans').textContent='–';$('ansSub').textContent='Escribe cuánto quieres tener.';$('gMsg').textContent='';$('gApply').hidden=true;return}
-  {const fin=netAt(cur[N]);
-   $('ansL').textContent=`Al jubilarte, a los ${s.ret} (en ${yr(s.ty)}), tendrás`;$('ans').textContent=K(fin);
-   $('ansSub').textContent=(yN===0?'Ya tienes tu objetivo con lo ahorrado.':yN!=null&&yN<=s.ty?`Alcanzas tu objetivo de ${K(G)} a los ${ageAt(yN)} años, en ${yr(yN)}.`:`Te faltan ${K(Math.max(0,G-fin))} para tu objetivo de ${K(G)}.`)+` Metiendo ${E(i)} al mes en inversión y ${E(b)} en el banco${nt}.`}
-  const jub=`al jubilarte (a los ${s.ret}, en ${yr(s.ty)})`,why=`${s.infl?'contando la inflación':''}${s.infl&&s.tax?' y ':''}${s.tax?'después de IRPF':''}`;
+  if(!G){$('prob').textContent='';$('ans').textContent='–';$('ansSub').textContent='Escribe cuánto quieres tener.';$('gMsg').textContent='';$('gApply').hidden=true;return}
+  {const fin=netAt(cur[N]),mc=mcSorted(R,i,b,Nt),pOk=mc.filter(v=>v>=G).length/mc.length,cf=conf()>50?conf():80;
+   $('prob').innerHTML=`<b>${Math.round(pOk*100)}% de probabilidad</b> de llegar a ${K(G)} con este plan. En el ${cf}% de los casos tendrías al menos <b>${K(mcQ(mc,cf))}</b>; en el peor 10%, menos de ${K(mcQ(mc,90))}; en el mejor 10%, más de ${K(mcQ(mc,10))}${nt}. Simulación con 66 años reales de bolsa e inflación.`;
+   $('ansL').textContent=`Al jubilarte, a los ${s.ret} (en ${yr(s.ty)}), en el caso medio tendrás`;$('ans').textContent=K(fin);
+   $('ansSub').textContent=(yN===0?'Ya tienes tu objetivo con lo ahorrado.':yN!=null&&yN<=s.ty?`En el caso medio alcanzas tu objetivo de ${K(G)} a los ${ageAt(yN)} años, en ${yr(yN)}.`:`En el caso medio te faltan ${K(Math.max(0,G-fin))} para tu objetivo de ${K(G)}.`)+` Metiendo ${E(i)} al mes en inversión y ${E(b)} en el banco${nt}.`}
+  const jub=`al jubilarte (a los ${s.ret}, en ${yr(s.ty)})${conf()>50?` con un ${conf()}% de probabilidad`:' en el caso medio'}`,why=`${s.infl?'contando la inflación':''}${s.infl&&s.tax?' y ':''}${s.tax?'después de IRPF':''}`;
   need=solveNeed(d);
   if(need===0)$('gMsg').innerHTML=s.auto?`Ajustado: no necesitas invertir; con lo que guardas en el banco ya lo tendrías ${jub}${why?', '+why:''}.`:`Lo tendrías ${jub} aunque lo guardaras todo en el banco.`;
   else if(need==null)$('gMsg').innerHTML=`Para tenerlo ${jub}${why?', '+why+',':''} no basta ni invirtiendo todo lo libre (${E(d)}/mes). Baja el objetivo, reduce gastos o retrasa la jubilación.`;
@@ -656,7 +683,7 @@ function results(b,i){
   $('bY').textContent=`${s.tax?'Te quedas':'Patrimonio'} en ${yE}${s.infl?' (€ de hoy)':''}`;$('bTot').textContent=K(p.T-tx);$('bGain').textContent=E(i);$('bGL').textContent=s.auto?'Inviertes al mes (ajustado)':'Inviertes al mes';
   let rows='';for(let y=1;y<=s.yrs;y++){const q=cur[y*12];rows+=`<tr><td>${BY()+y-1}</td><td>${E(q.B)}</td><td>${E(q.I)}</td><td>${E(q.bi+q.ig)}</td><td>${E(q.T)}</td></tr>`}
   $('tbl').innerHTML=`<thead><tr><th>Año</th><th>Banco</th><th>Inversión</th><th>Ganado</th><th>Total</th></tr></thead><tbody>${rows}</tbody>`;
-  $('note').textContent=`${s.hist?'Modo histórico: rentabilidad real del S&P 500 cada año, convertida a euros, e inflación real de España (IPC). ':''}S&P 500 con datos reales 1960–2025 en euros. MSCI World (≈8%), Nasdaq 100 (≈12%) e IBEX 35 (≈6,5%) son medias aproximadas en su moneda, sin serie histórica cargada. Sin comisiones; puedes cambiar las cifras en Ajustes. Rentabilidades pasadas no garantizan resultados futuros. Capitalización mensual; el banco usa el interés que pongas en Ajustes.${s.tax?' IRPF: escala estatal del ahorro 2026 (19–30%); los intereses del banco tributan cada año con la escala (19% hasta 6.000 € de intereses, luego 21–30%), la ganancia de la inversión al retirar. Las comunidades autónomas pueden variar algo.':''}`;
+  $('note').textContent=`${s.hist?'Modo histórico: rentabilidad real del S&P 500 cada año, convertida a euros, e inflación real de España (IPC). ':''}S&P 500 con datos reales 1960–2025 en euros. MSCI World (6,5%), Nasdaq 100 (8%) e IBEX 35 (5%) son hipótesis prudentes, sin serie histórica cargada; el S&P 500 en euros dio un 5,4% real anual en 2001–2025 y un 5,9% en 1960–2025. Comisión del fondo restada cada año (Ajustes). Las probabilidades salen de remuestrear 66 años reales del S&P 500 en euros con la inflación de España, desplazados a tu rentabilidad esperada; para MSCI, Nasdaq o IBEX se usa esa misma volatilidad. Puedes cambiar las cifras en Ajustes. Rentabilidades pasadas no garantizan resultados futuros. Capitalización mensual; el banco usa el interés que pongas en Ajustes.${s.tax?' IRPF: escala estatal del ahorro 2026 (19–30%); los intereses del banco tributan cada año con la escala (19% hasta 6.000 € de intereses, luego 21–30%), la ganancia de la inversión al retirar. Las comunidades autónomas pueden variar algo.':''}`;
 }
 
 /* ---------- events ---------- */
@@ -685,6 +712,8 @@ for(const k of['age','ret'])$(k).addEventListener('change',e=>{s[k]=num(e.target
 $('start').addEventListener('change',e=>{s.start=num(e.target.value);update();e.target.value=s.start});
 $('goal').addEventListener('input',e=>set('goal',num(e.target.value)));
 $('bankR').addEventListener('input',e=>set('bank',num(e.target.value)));
+$('fee').addEventListener('input',e=>set('fee',num(e.target.value)));
+for(const c of[50,80,90])$('c'+c).addEventListener('click',()=>set('conf',c));
 for(const id of['idxR','idxR2'])$(id).addEventListener('input',e=>{s.rates[s.idx]=num(e.target.value);update()});
 for(const k of['p0b','p0i','ir'])$(k).addEventListener('input',e=>set(k,num(e.target.value)));
 for(const k of['infl','tax','idxC'])$(k).addEventListener('change',e=>set(k,e.target.checked));
@@ -694,7 +723,7 @@ $('barIn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.pre
 
 /* ---------- boot ---------- */
 const start=d=>{
-  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
+  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}if(saved.v<9){saved.rates=Object.assign({},DEF.rates);saved.fee=0.2;saved.conf=80;saved.v=9}if(saved.v<10){if(saved.bank===2||saved.bank===1.2)saved.bank=1.15;saved.v=10}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
   if(d&&d.s)s=Object.assign(structuredClone(DEF),d.s);
   s.rates=Object.assign({},DEF.rates,s.rates);
   fill();update();bootLive();
