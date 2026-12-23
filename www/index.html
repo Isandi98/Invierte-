@@ -203,7 +203,6 @@ th{color:var(--mut);font-weight:500}
     <div class="lbl"><label for="ret"><b>Me jubilo a los</b> <span class="mut" id="retL"></span></label><input id="ret" type="number" inputmode="numeric" min="40" max="80" step="1"></div>
     <div class="ans"><small class="mut" id="ansL">Lo consigues</small><div class="big" id="ans">–</div><div class="mut" id="ansSub"></div>
       <p class="goalmsg" id="prob" style="margin:10px 0 0"></p></div>
-    <div class="tog" style="margin-top:14px"><label for="auto"><b>Ajustar mi inversión al objetivo</b><small>Si cambias inflación, impuestos, índice o gastos, recalcula cuánto invertir para llegar al jubilarte</small></label><input type="checkbox" class="sw" id="auto"></div>
     <div class="goalmsg" id="gMsg"></div>
     <button class="cta" id="gApply" type="button">Invertir lo necesario</button>
   </section>
@@ -367,7 +366,7 @@ const IDX=[
   {k:'ndx',n:'Nasdaq 100',r:8},
   {k:'ibex',n:'IBEX 35',r:5}];
 const DEF={sal:2400,g:[{n:'Alquiler',v:850},{n:'Comida',v:320},{n:'Transporte',v:80},{n:'Luz, agua, internet',v:120},{n:'Ocio',v:180},{n:'Suscripciones',v:30}],
-  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:6.5,msci:6.5,ndx:8,ibex:5},fee:0.2,conf:80,reg:'mad',wd:20000,wage:0,wm:'once',wk:'gross',bank:1.15,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:true,gross:32000,salMode:'gross',v:13};
+  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:6.5,msci:6.5,ndx:8,ibex:5},fee:0.2,conf:80,reg:'mad',wd:20000,wage:0,wm:'once',wk:'gross',bank:1.15,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:false,gross:32000,salMode:'gross',v:14};
 const NOW=new Date(),START=NOW.getFullYear()+1;
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const START0=NOW.getMonth()>=10?NOW.getFullYear()+1:NOW.getFullYear();
@@ -392,14 +391,14 @@ const q=(v,p)=>v[Math.round(p*(v.length-1))];
 // monthly simulation; returns array of {bc,bi,ic,ig} per month 0..N
 function sim(R,inv,bank,N){
   const P=typeof R==='object'?R:{r:R},rb=Math.pow(1+num(s.bank)/100,1/12)-1,by=BY();
-  let B=num(s.p0b),I=num(s.p0i),cb=B,ci=I,f=1,fi=1,yi=0;const out=[],stop=CY()*12;
+  let B=num(s.p0b),I=num(s.p0i),cb=B,ci=I,cr=B,ir=I,f=1,fi=1,yi=0;const out=[],stop=CY()*12;
   for(let m=0;m<=N;m++){
     if(m>0){const y=Math.floor((m-1)/12),ann=P.ret?.[y]??P.r,ri=Math.pow((1+ann/100)*(1-num(s.fee)/100),1/12)-1;
       fi*=Math.pow(1+(P.inf?.[y]??infAt(by+y))/100,1/12);if(s.infl)f=fi;
       const k=s.idxC?fi:1,on=m<=stop,cB=on?bank*k:0,cI=on?inv*k:0;
-      const ib=B*rb;yi+=ib;B=B+ib+cB;I=I*(1+ri)+cI;cb+=cB;ci+=cI;
+      const ib=B*rb;yi+=ib;B=B+ib+cB;I=I*(1+ri)+cI;cb+=cB;ci+=cI;cr+=cB/f;ir+=cI/f;
       if(s.tax&&m%12===0){B-=taxOn(yi);yi=0}} // IRPF del ahorro sobre los intereses de cada año, con la escala 19–30%
-    out.push({bc:cb/f,bi:(B-cb)/f,ic:ci/f,ig:(I-ci)/f,B:B/f,I:I/f,T:(B+I)/f,f});
+    out.push({bc:cr,bi:B/f-cr,ic:ir,ig:I/f-ir,B:B/f,I:I/f,T:(B+I)/f,f});
   }
   return out;
 }
@@ -461,7 +460,7 @@ function drawGastos(){
   $('gastos').innerHTML=s.g.map((g,i)=>`<div class="exp"><input type="text" id="gn${i}" data-i="${i}" data-f="n" value="${esc(g.n)}" aria-label="Concepto"><div class="money"><input type="number" inputmode="decimal" id="gv${i}" data-i="${i}" data-f="v" value="${esc(g.v)}" aria-label="Importe de ${esc(g.n)}"></div><button class="del" type="button" data-del="${i}" aria-label="Eliminar ${esc(g.n)}">×</button></div>`).join('');
 }
 function fill(){
-  $('sal').value=s.sal;$('gross').value=s.gross;$('auto').checked=s.auto;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('fee').value=s.fee;$('p0b').value=s.p0b;$('p0i').value=s.p0i;
+  $('sal').value=s.sal;$('gross').value=s.gross;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('fee').value=s.fee;$('p0b').value=s.p0b;$('p0i').value=s.p0i;
   $('infl').checked=s.infl;$('idxC').checked=s.idxC;$('ir').value=s.ir;$('tax').checked=s.tax;
   drawGastos();
 }
@@ -476,7 +475,6 @@ function update(fromSlider){
   s.hist=false;s.start=Math.min(Math.max(Math.round(num(s.start))||START0,NOW.getFullYear()),NOW.getFullYear()+40);
   s.age=Math.min(80,Math.max(16,Math.round(num(s.age))||35));s.ret=Math.min(80,Math.max(s.age+1,Math.round(num(s.ret))||67));
   s.ty=Math.max(1,s.ret-(s.age+s.start-NOW.getFullYear()));
-  if(s.auto&&num(s.goal)>0){const d0=Math.max(0,disp()),n0=solveNeed(d0);setInv(d0,n0==null?d0:n0)}
   const {d,b,i}=alloc(),D=disp();
   const G0=num(s.goal);yN=null;if(G0>0){const lng=sim(rateOf(s.idx),i,b,60*12),m=lng.findIndex(p=>netAt(p)>=G0);if(m>=0)yN=Math.ceil(m/12)}
   s.yrs=Math.min(60,s.ty);N=s.yrs*12;
@@ -503,7 +501,7 @@ function update(fromSlider){
   sl.style.setProperty('--p',(d?b/d*100:50)+'%');
   sl.setAttribute('aria-valuetext',`Banco ${E(b)}, inversión ${E(i)}`);
   for(const[id,v]of[['inB',b],['inI',i]])if(document.activeElement!==$(id))$(id).value=Math.round(v);
-  $('idxN').textContent=s.idxC?`En euros de hoy: cada año lo subes con la inflación, como tu sueldo (en ${BY()+10} serán unos ${E(i*Array.from({length:10},(_,k)=>1+infAt(BY()+k)/100).reduce((x,c)=>x*c,1))} al mes de inversión).`:'Cantidad fija: no la subes nunca, aunque haya inflación.';
+  {const fe=Array.from({length:s.ty},(_,k)=>1+infAt(BY()+k)/100).reduce((x,c)=>x*c,1);$('idxN').textContent=s.idxC?`Cada año subes lo que aportas con la inflación, como tu sueldo: en ${BY()+s.ty-1} serán ${E(i*fe)} al mes de inversión (valen lo mismo que ${E(i)} de hoy).`:`Cantidad fija: no la subes nunca. En ${BY()+s.ty-1} tus ${E(i)} al mes valdrán como ${E(i/fe)} de hoy.`}
   $('pBank').textContent=(d?Math.round(b/d*100):0)+'% del disponible';$('pInv').textContent=(d?Math.round(i/d*100):0)+'% del disponible';
   // chips with final values per index
   for(const c of[50,80,90])$('c'+c).setAttribute('aria-pressed',conf()===c);
@@ -706,18 +704,18 @@ function goal(d,b,i){
   {const fin=netAt(cur[N]),mc=mcSorted(R,i,b,Nt),pOk=mc.filter(v=>v>=G).length/mc.length,cf=conf()>50?conf():80;
    $('prob').innerHTML=`<b>${Math.round(pOk*100)}% de probabilidad</b> de llegar a ${K(G)} con este plan. En el ${cf}% de los casos tendrías al menos <b>${K(mcQ(mc,cf))}</b>; en el peor 10%, menos de ${K(mcQ(mc,90))}; en el mejor 10%, más de ${K(mcQ(mc,10))}${nt}. Simulación con 66 años reales de bolsa e inflación.`;
    $('ansL').textContent=`Al jubilarte, a los ${s.ret} (en ${yr(s.ty)}), en el caso medio tendrás`;$('ans').textContent=K(fin);
-   $('ansSub').textContent=(yN===0?'Ya tienes tu objetivo con lo ahorrado.':yN!=null&&yN<=s.ty?`En el caso medio alcanzas tu objetivo de ${K(G)} a los ${ageAt(yN)} años, en ${yr(yN)}.`:`En el caso medio te faltan ${K(Math.max(0,G-fin))} para tu objetivo de ${K(G)}.`)+` Metiendo ${E(i)} al mes en inversión y ${E(b)} en el banco${nt}.`}
+   $('ansSub').textContent=(yN===0?'Ya tienes tu objetivo con lo ahorrado.':yN!=null&&yN<=s.ty?`En el caso medio alcanzas tu objetivo de ${K(G)} a los ${ageAt(yN)} años, en ${yr(yN)}.`:`En el caso medio te faltan ${K(Math.max(0,G-fin))} para tu objetivo de ${K(G)}.`)+` Metiendo ${E(i)} al mes en inversión y ${E(b)} en el banco${nt}.`+(s.infl?'':` Ojo: sin descontar inflación son euros de ${yr(s.ty)}, que valen como ${K(fin/Array.from({length:s.ty},(_,k)=>1+infAt(BY()+k)/100).reduce((x,v)=>x*v,1))} de hoy.`)}
   const jub=`al jubilarte (a los ${s.ret}, en ${yr(s.ty)})${conf()>50?` con un ${conf()}% de probabilidad`:' en el caso medio'}`,why=`${s.infl?'contando la inflación':''}`;
   need=solveNeed(d);
-  if(need===0)$('gMsg').innerHTML=s.auto?`Ajustado: no necesitas invertir; con lo que guardas en el banco ya lo tendrías ${jub}${why?', '+why:''}.`:`Lo tendrías ${jub} aunque lo guardaras todo en el banco.`;
+  if(need===0)$('gMsg').innerHTML=`Con lo que guardas en el banco ya lo tendrías ${jub}${why?', '+why:''}.`;
   else if(need==null)$('gMsg').innerHTML=`Para tenerlo ${jub}${why?', '+why+',':''} no basta ni invirtiendo todo lo libre (${E(d)}/mes). Baja el objetivo, reduce gastos o retrasa la jubilación.`;
-  else if(s.auto&&Math.abs(need-i)<1)$('gMsg').innerHTML=`Ajustado: inviertes <b>${E(need)}/mes</b> para tenerlo ${jub}${why?', '+why:''}. El resto, ${E(Math.max(0,d-need))}, va al banco.`;
-  else if(s.auto)$('gMsg').innerHTML=`Vas sobrado: con ${E(need)}/mes ya lo tendrías ${jub}${why?', '+why:''}. Inviertes ${E(i)}, así que llegarás antes.`;
-  else $('gMsg').innerHTML=yN!=null&&yN<=s.ty?`Vas sobrado. Para tenerlo justo ${jub} bastaría con invertir <b>${E(need)}/mes</b>.`:`No llegas a tiempo: para tenerlo ${jub}${why?', '+why+',':''} necesitas invertir <b>${E(need)}/mes</b>; ahora inviertes ${E(i)}.`;
-  $('gApply').hidden=s.auto||need==null||need===0||Math.abs(need-i)<1;$('gApply').textContent=need!=null&&need<i?'Invertir solo lo necesario':'Invertir lo necesario';
+  else if(Math.abs(need-i)<1)$('gMsg').innerHTML=`Tu plan llega justo: inviertes <b>${E(i)}/mes</b> y lo tendrías ${jub}${why?', '+why:''}.`;
+  else if(need<i)$('gMsg').innerHTML=`Vas sobrado: con <b>${E(need)}/mes</b> ya lo tendrías ${jub}${why?', '+why:''}. Ahora inviertes ${E(i)}.`;
+  else $('gMsg').innerHTML=`No llegas ${jub}${why?', '+why:''}: necesitas invertir <b>${E(need)}/mes</b>; ahora inviertes ${E(i)}.`;
+  {const tgt=need==null?d:need;$('gApply').hidden=need===0||Math.abs(tgt-i)<1;$('gApply').textContent=need==null?`Invertir todo lo libre (${E(d)}/mes)`:need<i?`Bajar a ${E(need)}/mes`:`Subir a ${E(need)}/mes`;$('gApply').dataset.t=tgt}
 }
-$('gApply').addEventListener('click',()=>{if(need==null)return;s.auto=true;$('auto').checked=true;update()});
-$('auto').addEventListener('change',e=>set('auto',e.target.checked));
+// El botón fija una vez lo que inviertes; no se vuelve a mover solo.
+$('gApply').addEventListener('click',()=>{setInv(Math.max(0,disp()),num($('gApply').dataset.t));update()});
 
 /* ---------- tax steps ---------- */
 const rowsOf=(b,S)=>{let p=0;return S.map(([l,r])=>{const x=Math.max(0,Math.min(b,l)-p),o={lo:p,l,r,x,t:x*r};p=l;return o}).filter(o=>o.x>0)};
@@ -727,7 +725,7 @@ const stepTbl=(rows,tot)=>`<div class="scroll"><table class="taxt"><thead><tr><t
 function bankYears(bank){const rb=Math.pow(1+num(s.bank)/100,1/12)-1;let B=num(s.p0b),fi=1,yi=0;const ys=[];
   for(let m=1;m<=s.ty*12;m++){fi*=Math.pow(1+infAt(BY()+Math.floor((m-1)/12))/100,1/12);const ib=B*rb;yi+=ib;B+=ib+bank*(s.idxC?fi:1);
     if(m%12===0){const t=taxOn(yi);ys.push({y:BY()+m/12-1,i:yi/(s.infl?fi:1),t:t/(s.infl?fi:1)});B-=t;yi=0}}return ys}
-function steps(b,TP,fx){
+function steps(b,W){
   const el=$('steps'),H=(n,x)=>`<h3 style="font-size:15px;margin:18px 0 6px">${n}. ${x}</h3>`;let h='';
   h+=`<p class="mut" style="margin-top:0">Los impuestos salen en tres sitios distintos: tu <b>nómina</b> (ya descontada: el neto que ves arriba), los <b>intereses del banco</b> (cada año) y la <b>ganancia de la inversión</b> (solo al vender).</p>`;
   h+=H(1,'Tu nómina: de bruto a neto');
@@ -749,17 +747,14 @@ function steps(b,TP,fx){
   <div class="scroll"><table class="taxt"><thead><tr><th>Año</th><th>Intereses</th><th>IRPF</th><th>Tipo medio</th></tr></thead><tbody>${pick.map(k=>`<tr><td>${by[k].y}</td><td>${E(by[k].i)}</td><td>${E(by[k].t)}</td><td>${by[k].i>0?P2(by[k].t/by[k].i):'–'}</td></tr>`).join('')}<tr><td><b>Total ${by[0].y}–${by[n-1].y}</b></td><td>${E(by.reduce((a,x)=>a+x.i,0))}</td><td><b>${E(tot)}</b></td><td></td></tr></tbody></table></div>
   <p class="note">Importes ${s.infl?'en euros de hoy':'en euros de cada año'}. Con ${E(num(s.bank)/100*Math.max(num(s.p0b),b*12))} de intereses al año no pasas de los 6.000 € del primer tramo, salvo que tengas un saldo muy alto.</p>`;
   h+=H(3,'Ganancia de la inversión (solo al vender)');
-  const invNom=TP.rows.reduce((a,x)=>a+x.t,0),invTax=invNom/fx,yE=BY()+s.yrs-1;
-  h+=sbar([['Ganancia que te queda',TP.g-invTax,'var(--inv)'],['IRPF',invTax,'var(--acc)']],`De la ganancia de la inversión (${E(TP.g)})`);
-  h+=`<ol style="padding-left:20px;margin:0">
-  <li>Valor final de la inversión menos lo que aportaste = ganancia: <b>${E(TP.g)}</b>${fx>1.001?` en euros de hoy, que son <b>${E(TP.g*fx)}</b> en euros de ${yE}`:''}. No se paga por lo aportado, solo por lo ganado. Hacienda cuenta euros de cada año, no de hoy.</li>
-  <li>Ejemplo extremo: si lo vendieras todo de golpe en ${yE}, tributaría ${E(TP.per*fx)} en un solo año. Vendiendo poco a poco pagas bastante menos: calcúlalo en «Retirar».</li>
-  <li>Tramos del ahorro sobre esos ${E(TP.per*fx)}${fx>1.001?` (euros de ${yE})`:''}:${TP.rows.length?stepTbl(TP.rows.map(x=>({lo:x.lo,l:x.l,r:x.r,x:x.b,t:x.t/TP.n})),null):'<p>Sin ganancia, sin impuesto.</p>'}</li>
-  <li>${TP.n>1?`IRPF de un año × ${TP.n} años`:'IRPF'} = <b>${E(invNom)}</b>${fx>1.001?`, que equivalen a <b>${E(invTax)}</b> en euros de hoy`:''}${s.tax?'':' (no descontado: casilla apagada)'}. ${TP.n>1?`Sacándolo todo de golpe serían ${E(TP.all)}.`:''}</li></ol>
-  <p class="note">Supone un fondo de acumulación que no reparte dividendos: no pagas nada hasta vender (traspasar entre fondos tampoco tributa). Los tramos del ahorro no se actualizan con la inflación.</p>`;
+  const wr=W.rows,wTax=wr.reduce((a,x)=>a+x.tax,0),wNet=wr.reduce((a,x)=>a+x.net,0),wS=wr.reduce((a,x)=>a+x.S,0),wG=wr.reduce((a,x)=>a+x.g,0);
+  h+=`<p style="margin-top:0">La inversión <b>no paga nada mientras no vendas</b>. Solo tributa la ganancia de lo que vendes, y cada venta se calcula en «Retirar».</p>
+  <p class="mut" style="margin:0 0 6px">Con tu plan: ${s.wm==='year'?`${s.wk==='net'?'recibir':'vender'} ${E(W.X)} al año desde los ${W.age} años`:`${s.wk==='net'?'recibir':'vender'} ${E(W.X)} una vez a los ${W.age} años`}.</p>`;
+  h+=wS>0?sbar([['Te llevas',wNet,'var(--inv)'],['IRPF',wTax,'var(--acc)']],`De los ${E(wS)} que vendes en total`):'<p class="mut">No vendes nada en tu plan.</p>';
+  h+=`<p class="note">${s.tax?'':'Impuestos apagados: aquí no se descuentan. '}Se venden primero las participaciones más antiguas (FIFO). Los tramos del ahorro no se actualizan con la inflación y se aplican en euros de cada año.</p>`;
   {const f=s.salMode==='net'?null:netFromGross(num(s.gross)),bt=by.reduce((a,x)=>a+x.t,0);
    h+=H(4,'Resumen: cuánto se lleva Hacienda');
-   h+=`<div class="scroll"><table class="taxt"><thead><tr><th>Concepto</th><th>Tipo</th><th>Cuánto</th></tr></thead><tbody>${f?`<tr><td>IRPF de la nómina (cada año)</td><td>${P2(f.irpf/Math.max(1,f.g))} del bruto</td><td>${E(f.irpf)}</td></tr><tr><td>Seguridad Social (cada año)</td><td>6,5%</td><td>${E(f.ss)}</td></tr>`:''}<tr><td>IRPF de los intereses del banco (total${s.infl?', € de hoy':''})</td><td>19–30%</td><td>${E(bt)}</td></tr><tr><td>IRPF de la inversión si vendieras todo de golpe${s.infl?' (€ de hoy)':''}</td><td>19–30%</td><td>${E(invTax)}</td></tr></tbody></table></div>`}
+   h+=`<div class="scroll"><table class="taxt"><thead><tr><th>Concepto</th><th>Tipo</th><th>Cuánto</th></tr></thead><tbody>${f?`<tr><td>IRPF de la nómina (cada año)</td><td>${P2(f.irpf/Math.max(1,f.g))} del bruto</td><td>${E(f.irpf)}</td></tr><tr><td>Seguridad Social (cada año)</td><td>6,5%</td><td>${E(f.ss)}</td></tr>`:''}<tr><td>IRPF de los intereses del banco (total${s.infl?', € de hoy':''})</td><td>19–30%</td><td>${E(bt)}</td></tr><tr><td>IRPF de la inversión según tu plan de retirada${s.infl?' (€ de hoy)':''}</td><td>${wS>0?P2(wTax/wS)+' de lo vendido':'–'}</td><td>${E(wTax)}</td></tr></tbody></table></div>`}
   h+=H(5,'Lo que no calcula la app');
   h+=`<ul style="padding-left:20px;margin:0"><li>Impuesto sobre el Patrimonio (${s.reg==='cat'?'en Cataluña, mínimo exento de 500.000 €':'en Madrid está bonificado al 100%'}).</li><li>Tu situación personal (hijos, hipoteca, pensiones, otras rentas).</li></ul>`;
   el.innerHTML=h;
@@ -798,21 +793,21 @@ function drawdown(st,X,kind,yrs,y0){
     P*=rY;B+=I-(s.tax?taxOn(I):0);fi*=1+infAt(y0+j)/100}
   return rows}
 function wdCalc(b,i){
-  const N0=s.ty*12,age=Math.min(95,Math.max(s.ret,Math.round(num(s.wage))||s.ret)),Mw=N0+(age-s.ret)*12,st=retState(rateOf(s.idx),i,b,Mw);st.age=age;
-  const f=s.infl?st.fi:1,tot=st.I/f,y0=BY()+s.ty-1+(age-s.ret),X=Math.max(0,num(s.wd)),yrs=s.wm==='year'?96-age:1;
+  const a0=s.age+(s.start-NOW.getFullYear()),age=Math.min(95,Math.max(a0+1,Math.round(num(s.wage))||s.ret)),Mw=(age-a0)*12,st=retState(rateOf(s.idx),i,b,Mw);st.age=age;
+  const f=s.infl?st.fi:1,tot=st.I/f,y0=BY()+(age-a0)-1,X=Math.max(0,num(s.wd)),yrs=s.wm==='year'?96-age:1;
   const rows=drawdown(st,X,s.wk,yrs,y0);
   // máximo que puedes vender en un año pagando solo el 19%
   const off=st.B*num(s.bank)/100;let lo=0,hi=st.I;for(let k=0;k<30;k++){const m=(lo+hi)/2;if(sale(m,st.lots,st.P)+off<=BR[0][0])lo=m;else hi=m}
   // máximo neto al año que te dura hasta los 95
   let sus=null;if(s.wm==='year'){let a=0,z=tot;for(let k=0;k<26;k++){const m=(a+z)/2,r=drawdown(st,m,'net',96-age,y0),ok=r.length===96-age&&!r.some(x=>x.short);if(ok)a=m;else z=m}sus=a}
-  return{age,y0,f,tot,X,rows,free:lo/f,sus,bank:st.B/f}}
-function wdRender(b,i){
-  const w=wdCalc(b,i),el=$('wdOut'),u=s.infl?'€ de hoy':'€ de cada año',yr=s.wm==='year',net=s.wk==='net';
+  return{age,y0,f,tot,X,rows,free:lo/f,sus,bank:st.B/f,a0,pre:age<s.ret}}
+function wdRender(w){
+  const el=$('wdOut'),u=s.infl?'€ de hoy':'€ de cada año',yr=s.wm==='year',net=s.wk==='net';
   for(const[id,on]of[['wmO',!yr],['wmY',yr],['wkG',!net],['wkN',net]])$(id).setAttribute('aria-pressed',on);
   $('wdAT').textContent=(net?'Quiero recibir':'Quiero vender')+(yr?' cada año':'');$('wdYT').textContent=yr?'Empiezo a los':'Lo vendo a los';
   $('wdAL').textContent=`(${u}${net?', neto':', de tu inversión'})`;$('wdYL').textContent=`años, en ${w.y0}`;
   const sl=$('wdS'),ys=$('wdYS'),mxS=Math.max(1,Math.round(yr?w.tot/5:w.tot));sl.max=mxS;sl.step=Math.max(1,Math.round(mxS/200));sl.value=Math.min(w.X,mxS);sl.style.setProperty('--p',Math.min(100,w.X/mxS*100)+'%');sl.setAttribute('aria-valuetext',E(w.X));
-  ys.min=s.ret;ys.value=w.age;ys.style.setProperty('--p',(w.age-s.ret)/Math.max(1,95-s.ret)*100+'%');ys.setAttribute('aria-valuetext',w.age+' años');$('wdY').min=s.ret;$('wdY').max=95;
+  ys.min=w.a0+1;ys.max=95;ys.value=w.age;ys.style.setProperty('--p',(w.age-w.a0-1)/Math.max(1,94-w.a0)*100+'%');ys.setAttribute('aria-valuetext',w.age+' años');$('wdY').min=w.a0+1;$('wdY').max=95;
   if(document.activeElement!==$('wdA'))$('wdA').value=Math.round(w.X);if(document.activeElement!==$('wdY'))$('wdY').value=w.age;
   if(w.tot<1){el.innerHTML='<p class="mut">No tienes nada invertido en el fondo a esa edad.</p>';return}
   const head=`<p class="mut" style="margin:10px 0 0">A los ${w.age} tienes <b>${E(w.tot)}</b> en el fondo${w.bank>1?` y ${E(w.bank)} en el banco`:''} (${u}, caso medio).${s.tax?'':' Impuestos apagados: activa «Descontar impuestos».'}</p>`;
@@ -835,7 +830,7 @@ function wdRender(b,i){
   <div class="sl"><span><i class="dot" style="background:var(--inv)"></i>Queda en el fondo</span><span><i class="dot" style="background:var(--acc)"></i>IRPF del año</span></div>
   ${sbar([['Te llevas',tn,'var(--inv)'],['IRPF',tt,'var(--acc)']],`En total vendes ${E(ts)}`)}
   <details><summary>Año a año</summary><div class="scroll" style="max-height:320px"><table class="taxt"><thead><tr><th scope="col">Edad</th><th scope="col">Vendes</th><th scope="col">IRPF</th><th scope="col">Te llevas</th><th scope="col">Queda</th></tr></thead><tbody>${rs.map(x=>`<tr><th scope="row" style="text-align:left">${x.age}</th><td>${E(x.S)}</td><td>${E(x.tax)}</td><td>${E(x.net)}</td><td>${E(x.left)}</td></tr>`).join('')}</tbody></table></div></details>
-  <p class="note">Caso medio, con la rentabilidad y la inflación previstas. Cada año: se vende del fondo (primero lo más antiguo), tributa solo la ganancia junto con los intereses del banco, y las pérdidas se compensan (25% de intereses, 4 años). Lo que no vendes sigue creciendo.${s.infl?' Euros de hoy: la cantidad sube cada año con la inflación.':''}</p>`;
+  <p class="note">Caso medio, con la rentabilidad y la inflación previstas.${w.pre?` Como empiezas antes de jubilarte (${s.ret}), aquí se supone que dejas de aportar desde esa edad.`:''} Cada año: se vende del fondo (primero lo más antiguo), tributa solo la ganancia junto con los intereses del banco, y las pérdidas se compensan (25% de intereses, 4 años). Lo que no vendes sigue creciendo.${s.infl?' Euros de hoy: la cantidad sube cada año con la inflación.':''}</p>`;
 }
 
 /* ---------- results ---------- */
@@ -847,9 +842,9 @@ function results(b,i){
   $('res').innerHTML=`
   <div class="card"><h3><i class="dot" style="background:var(--inv)"></i>Inversión · ${ix.n}</h3>${L('Cada mes',E(i)+' × '+s.yrs+' años')}${L('Aportado',E(p.ic))}${L('Ganado en inversión','+'+E(p.ig),'gain')}${L('Valor final',E(p.I))}</div>
   <div class="card"><h3><i class="dot" style="background:var(--bank)"></i>Banco · ${num(s.bank)}% TAE</h3>${L('Cada mes',E(b)+' × '+s.yrs+' años')}${L('Aportado',E(p.bc))}${L(s.tax?'Ganado en el banco (neto)':'Ganado en el banco','+'+E(p.bi))}${L('Saldo final',E(p.B))}</div>
-  <div class="card tot"><h3>Tu patrimonio al jubilarte</h3><div class="huge">${E(p.T)}</div>${L('Has puesto tú',E(p.bc+p.ic))}${L('Ganado','+'+E(p.T-p.bc-p.ic))}${s.tax?`<hr><div class="min">${L('IRPF de intereses, ya pagado cada año','−'+E(bTax))}${L('IRPF de la inversión','solo al vender')}${L('Si lo vendieras todo de golpe','−'+E(TP.all))}</div>`:''}<div class="min" style="font-size:13px;margin-top:6px">${s.infl?'En euros de hoy (descontada la inflación).':'En euros de '+yE+', sin descontar inflación.'} Lo que pagas al retirar depende de cuánto saques cada vez: calcúlalo al final, en «Retirar».</div></div>`;
-  taxBox(TP,p);steps(b,TP,p.f);wdRender(b,i);
-  $('bY').textContent=`Patrimonio en ${yE}${s.infl?' (€ de hoy)':''}`;$('bTot').textContent=K(p.T);$('bGain').textContent=E(i);$('bGL').textContent=s.auto?'Inviertes al mes (ajustado)':'Inviertes al mes';
+  <div class="card tot"><h3>Tu patrimonio al jubilarte</h3><div class="huge">${E(p.T)}</div>${L('Has puesto tú',E(p.bc+p.ic))}${L('Ganado','+'+E(p.T-p.bc-p.ic))}${s.tax?`<hr><div class="min">${L('IRPF de intereses, ya pagado cada año','−'+E(bTax))}${L('IRPF de la inversión','solo al vender: ver «Retirar»')}</div>`:''}<div class="min" style="font-size:13px;margin-top:6px">${s.infl?'En euros de hoy (descontada la inflación).':'En euros de '+yE+', sin descontar inflación.'} Lo que pagas al retirar depende de cuánto saques cada vez: calcúlalo al final, en «Retirar».</div></div>`;
+  const W=wdCalc(b,i);taxBox(TP,p);steps(b,W);wdRender(W);
+  $('bY').textContent=`Patrimonio en ${yE}${s.infl?' (€ de hoy)':''}`;$('bTot').textContent=K(p.T);$('bGain').textContent=E(i);$('bGL').textContent='Inviertes al mes';
   let rows='';for(let y=1;y<=s.yrs;y++){const q=cur[y*12];rows+=`<tr><td>${BY()+y-1}</td><td>${E(q.B)}</td><td>${E(q.I)}</td><td>${E(q.bi+q.ig)}</td><td>${E(q.T)}</td></tr>`}
   $('tbl').innerHTML=`<thead><tr><th>Año</th><th>Banco</th><th>Inversión</th><th>Ganado</th><th>Total</th></tr></thead><tbody>${rows}</tbody>`;
   $('note').textContent=`${s.hist?'Modo histórico: rentabilidad real del S&P 500 cada año, convertida a euros, e inflación real de España (IPC). ':''}S&P 500 con datos reales 1960–2025 en euros. MSCI World (6,5%), Nasdaq 100 (8%) e IBEX 35 (5%) son hipótesis prudentes, sin serie histórica cargada; el S&P 500 en euros dio un 5,4% real anual en 2001–2025 y un 5,9% en 1960–2025. Comisión del fondo restada cada año (Ajustes). Las probabilidades salen de remuestrear 66 años reales del S&P 500 en euros con la inflación de España, desplazados a tu rentabilidad esperada; para MSCI, Nasdaq o IBEX se usa esa misma volatilidad. Puedes cambiar las cifras en Ajustes. Rentabilidades pasadas no garantizan resultados futuros. Capitalización mensual; el banco usa el interés que pongas en Ajustes.${s.tax?' IRPF: escala estatal del ahorro 2026 (19–30%); los intereses del banco tributan cada año con la escala (19% hasta 6.000 € de intereses, luego 21–30%), la ganancia de la inversión solo cuando vendes (ver «Retirar»). El ahorro tributa igual en todas las comunidades.':''}`;
@@ -864,9 +859,8 @@ $('sMN').addEventListener('click',()=>{s.salMode='net';$('sal').value=s.sal;upda
 $('gastos').addEventListener('input',e=>{const t=e.target,i=+t.dataset.i;if(!s.g[i])return;s.g[i][t.dataset.f]=t.dataset.f==='v'?num(t.value):t.value;update()});
 $('gastos').addEventListener('click',e=>{const i=e.target.dataset.del;if(i==null)return;s.g.splice(+i,1);drawGastos();update()});
 $('addG').addEventListener('click',()=>{s.g.push({n:'Nuevo gasto',v:0});drawGastos();update();const n=$('gn'+(s.g.length-1));n.focus();n.select()});
-$('slider').addEventListener('input',e=>{manual();const v=num(e.target.value);if(s.mode==='pct')s.pct=v;else s.eur=v;update(true)});
-const manual=()=>{if(s.auto){s.auto=false;$('auto').checked=false}};
-const setBank=v=>{manual();const{d}=alloc();v=Math.min(d,Math.max(0,v));if(s.mode==='pct')s.pct=d?v/d*100:0;else s.eur=v;update()};
+$('slider').addEventListener('input',e=>{const v=num(e.target.value);if(s.mode==='pct')s.pct=v;else s.eur=v;update(true)});
+const setBank=v=>{const{d}=alloc();v=Math.min(d,Math.max(0,v));if(s.mode==='pct')s.pct=d?v/d*100:0;else s.eur=v;update()};
 $('inB').addEventListener('input',e=>setBank(num(e.target.value)));
 $('inI').addEventListener('input',e=>setBank(alloc().d-num(e.target.value)));
 $('rMad').addEventListener('click',()=>set('reg','mad'));$('rCat').addEventListener('click',()=>set('reg','cat'));
@@ -895,7 +889,7 @@ $('barIn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.pre
 
 /* ---------- boot ---------- */
 const start=d=>{
-  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}if(saved.v<9){saved.rates=Object.assign({},DEF.rates);saved.fee=0.2;saved.conf=80;saved.v=9}if(saved.v<10){if(saved.bank===2||saved.bank===1.2)saved.bank=1.15;saved.v=10}if(saved.v<11){saved.reg='mad';saved.v=11}if(saved.v<12){saved.wd=20000;saved.wage=0;saved.v=12}if(saved.v<13){saved.wm='once';saved.wk='gross';saved.v=13}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
+  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}if(saved.v<9){saved.rates=Object.assign({},DEF.rates);saved.fee=0.2;saved.conf=80;saved.v=9}if(saved.v<10){if(saved.bank===2||saved.bank===1.2)saved.bank=1.15;saved.v=10}if(saved.v<11){saved.reg='mad';saved.v=11}if(saved.v<12){saved.wd=20000;saved.wage=0;saved.v=12}if(saved.v<13){saved.wm='once';saved.wk='gross';saved.v=13}if(saved.v<14){saved.auto=false;saved.v=14}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
   if(d&&d.s)s=Object.assign(structuredClone(DEF),d.s);
   s.rates=Object.assign({},DEF.rates,s.rates);
   fill();update();bootLive();
