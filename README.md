@@ -35,4 +35,6 @@ Previsiones fijas a revisar cada trimestre: `FORE0` y `BDE` (Banco de España, d
 
 - Rentabilidades por defecto prudentes (S&P 500 y MSCI World 6,5 %, Nasdaq 100 8 %, IBEX 5 %) y comisión del fondo (TER 0,2 %) restada cada año. Referencia real: S&P 500 en euros, 5,4 % real anual 2001–2025 y 5,9 % 1960–2025.
 - Probabilidad de llegar al objetivo: Monte Carlo (400 trayectorias) que remuestrea los años reales 1960–hoy del S&P 500 en euros, deflactados con el IPC de España, centradas en la rentabilidad elegida; la inflación sigue la previsión oficial. «Ajustar mi inversión» apunta a la seguridad elegida (50/80/90 %, por defecto 80 %).
-- IRPF: escala catalana 2026 (9,5–25,5 %), ahorro 19–30 %, Seguridad Social 6,5 %.
+- Nómina (2026): escala estatal + autonómica de Madrid (8,5–20,5 %, mínimo personal autonómico 5.956,65 €) o Cataluña (9,5–25,5 %, mínimo 5.550 €); reducción art. 20; deducción DA 61ª (RDL 5/2026); deducción autonómica por alquiler (Madrid: menores de 40, 30 % hasta 1.237,20 €; Cataluña: hasta 35 años, 10 % hasta 500 €), detectada por el gasto «Alquiler»; Seguridad Social 6,5 % y cuota de solidaridad por encima de la base máxima.
+- Ahorro: 19/21/23/27/30 % igual en toda España. Los intereses tributan cada año; la inversión solo al vender. El objetivo «tener X» se compara con el patrimonio antes de vender.
+- «Retirar»: una venta o una renta anual; FIFO (art. 37.2 LIRPF), base del ahorro conjunta con los intereses del año, compensación de pérdidas (art. 49: 25 % y 4 años), tramos no indexados.
