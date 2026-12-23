@@ -97,6 +97,7 @@ input.plain::-moz-range-track{background:linear-gradient(90deg,var(--ink) var(--
 .range b{font-family:var(--num);font-size:18px}
 .range .row{margin-top:8px;justify-content:flex-start}
 .range button{border:1px solid var(--line);background:none;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+.cush{margin:4px 0 12px;font-size:15px;line-height:1.5}.cush .bar{height:12px;border-radius:6px;background:var(--soft);overflow:hidden;margin:8px 0}.cush .bar i{display:block;height:100%;background:var(--bank);border-radius:6px}.cush b{font-family:var(--num)}.cush .cta{margin-top:8px;width:100%}
 .pay{font-size:14px;color:var(--mut);margin:-4px 0 14px;line-height:1.5}.pay b{color:var(--ink)}
 .free{font:800 30px/1 var(--num);font-variant-numeric:tabular-nums}
 .ans{margin-top:8px}
@@ -217,6 +218,13 @@ th{color:var(--mut);font-weight:500}
     <button class="add" id="addG" type="button">+ Añadir gasto</button>
     <div class="row" style="margin-top:18px;align-items:baseline"><b>Te queda libre cada mes</b><b class="free" id="disp">0 €</b></div>
     <div class="mut" id="dispSub"></div>
+  </section>
+
+  <section aria-labelledby="h-cush">
+    <h2 id="h-cush">Tu colchón de emergencia</h2>
+    <div class="lbl"><label for="cm"><b>Quiero cubrir</b> <span class="mut">meses de gastos (3–6 es lo habitual)</span></label><input id="cm" type="number" inputmode="numeric" min="1" max="12" step="1"></div>
+    <div class="cush"><div class="bar" aria-hidden="true"><i id="cBar"></i></div><div id="cTxt"></div>
+      <button class="cta" id="cFill" type="button" hidden></button><button class="cta" id="cMove" type="button" hidden></button></div>
   </section>
 
   <section aria-labelledby="h-rep">
@@ -366,7 +374,7 @@ const IDX=[
   {k:'ndx',n:'Nasdaq 100',r:8},
   {k:'ibex',n:'IBEX 35',r:5}];
 const DEF={sal:2400,g:[{n:'Alquiler',v:850},{n:'Comida',v:320},{n:'Transporte',v:80},{n:'Luz, agua, internet',v:120},{n:'Ocio',v:180},{n:'Suscripciones',v:30}],
-  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:6.5,msci:6.5,ndx:8,ibex:5},fee:0.2,conf:80,reg:'mad',wd:20000,wage:0,wm:'once',wk:'gross',bank:1.15,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:false,gross:32000,salMode:'gross',v:14};
+  mode:'pct',pct:40,cy:20,eur:400,idx:'sp',rates:{sp:6.5,msci:6.5,ndx:8,ibex:5},fee:0.2,conf:80,reg:'mad',wd:20000,wage:0,wm:'once',wk:'gross',bank:1.15,yrs:20,p0b:3000,p0i:0,infl:true,ir:2.3,tax:true,wy:1,infMode:'prev',goal:250000,hist:false,hy:2000,ty:20,start:0,idxC:true,age:35,ret:67,auto:false,gross:32000,salMode:'gross',cm:4,v:15};
 const NOW=new Date(),START=NOW.getFullYear()+1;
 const MES=['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
 const START0=NOW.getMonth()>=10?NOW.getFullYear()+1:NOW.getFullYear();
@@ -460,7 +468,7 @@ function drawGastos(){
   $('gastos').innerHTML=s.g.map((g,i)=>`<div class="exp"><input type="text" id="gn${i}" data-i="${i}" data-f="n" value="${esc(g.n)}" aria-label="Concepto"><div class="money"><input type="number" inputmode="decimal" id="gv${i}" data-i="${i}" data-f="v" value="${esc(g.v)}" aria-label="Importe de ${esc(g.n)}"></div><button class="del" type="button" data-del="${i}" aria-label="Eliminar ${esc(g.n)}">×</button></div>`).join('');
 }
 function fill(){
-  $('sal').value=s.sal;$('gross').value=s.gross;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('fee').value=s.fee;$('p0b').value=s.p0b;$('p0i').value=s.p0i;
+  $('sal').value=s.sal;$('gross').value=s.gross;$('age').value=s.age;$('ret').value=s.ret;$('start').value=s.start||START0;$('goal').value=s.goal;$('bankR').value=s.bank;$('fee').value=s.fee;$('p0b').value=s.p0b;$('p0i').value=s.p0i;$('cm').value=s.cm;
   $('infl').checked=s.infl;$('idxC').checked=s.idxC;$('ir').value=s.ir;$('tax').checked=s.tax;
   drawGastos();
 }
@@ -524,8 +532,28 @@ function update(fromSlider){
   draw();
   goal(d,b,i);
   results(b,i);
+  cushion(d,b,gs);
   save();
 }
+
+/* ---------- colchón de emergencia ---------- */
+// Meta = meses elegidos × tus gastos al mes. Lo que tienes en el banco hoy (p0b) se compara con esa meta; el resto se puede pasar a inversión.
+function cushion(d,b,gs){
+  const m=Math.min(12,Math.max(1,Math.round(num(s.cm))||4)),tg=m*gs,have=Math.max(0,num(s.p0b)),mo=n=>n.toLocaleString('es-ES',{maximumFractionDigits:1}),fill=$('cFill'),mv=$('cMove');
+  fill.hidden=mv.hidden=true;
+  if(gs<=0){$('cBar').style.width='0%';$('cTxt').textContent='Añade tus gastos mensuales para calcular el colchón.';return}
+  $('cBar').style.width=Math.min(100,have/tg*100)+'%';
+  const cov=`Con ${E(have)} en el banco cubres <b>${mo(have/gs)} meses</b> de gastos (${E(gs)} al mes).`;
+  if(have>=tg-0.5){const ex=Math.floor(have-tg);
+    $('cTxt').innerHTML=`${cov} Colchón de ${m} meses (${E(tg)}) <b>completo</b>.`+(ex>=1?` Te sobran <b>${E(ex)}</b> que ahora no trabajan: podrías invertirlos.`:'');
+    if(ex>=1){mv.hidden=false;mv.textContent=`Pasar ${E(ex)} a inversión`;mv.dataset.t=ex}
+  }else{const f=tg-have,t=Math.min(Math.max(0,d),Math.ceil(f/12)),w=b>0?Math.ceil(f/b):null;
+    $('cTxt').innerHTML=`${cov} Para ${m} meses (${E(tg)}) te faltan <b>${E(f)}</b>.`+(w?` Con los ${E(b)} que metes al banco cada mes lo llenas en ${w>=24?mo(w/12)+' años':w+(w===1?' mes':' meses')}.`:` Ahora no metes nada al banco cada mes.`);
+    if(t>0&&Math.abs(b-t)>=1){fill.hidden=false;fill.textContent=`Llenarlo en 12 meses: ${E(t)}/mes al banco`;fill.dataset.t=t}}
+}
+$('cFill').addEventListener('click',()=>setBank(num($('cFill').dataset.t)));
+$('cMove').addEventListener('click',()=>{const x=num($('cMove').dataset.t);s.p0b=Math.max(0,num(s.p0b)-x);s.p0i=num(s.p0i)+x;$('p0b').value=s.p0b;$('p0i').value=s.p0i;update()});
+$('cm').addEventListener('input',e=>set('cm',num(e.target.value)));
 
 /* ---------- chart ---------- */
 const svg=$('chart'),tip=$('tip');
@@ -889,7 +917,7 @@ $('barIn').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.pre
 
 /* ---------- boot ---------- */
 const start=d=>{
-  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}if(saved.v<9){saved.rates=Object.assign({},DEF.rates);saved.fee=0.2;saved.conf=80;saved.v=9}if(saved.v<10){if(saved.bank===2||saved.bank===1.2)saved.bank=1.15;saved.v=10}if(saved.v<11){saved.reg='mad';saved.v=11}if(saved.v<12){saved.wd=20000;saved.wage=0;saved.v=12}if(saved.v<13){saved.wm='once';saved.wk='gross';saved.v=13}if(saved.v<14){saved.auto=false;saved.v=14}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
+  try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}if(saved.v<9){saved.rates=Object.assign({},DEF.rates);saved.fee=0.2;saved.conf=80;saved.v=9}if(saved.v<10){if(saved.bank===2||saved.bank===1.2)saved.bank=1.15;saved.v=10}if(saved.v<11){saved.reg='mad';saved.v=11}if(saved.v<12){saved.wd=20000;saved.wage=0;saved.v=12}if(saved.v<13){saved.wm='once';saved.wk='gross';saved.v=13}if(saved.v<14){saved.auto=false;saved.v=14}if(saved.v<15){saved.cm=4;saved.v=15}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
   if(d&&d.s)s=Object.assign(structuredClone(DEF),d.s);
   s.rates=Object.assign({},DEF.rates,s.rates);
   fill();update();bootLive();
