@@ -200,7 +200,7 @@ th{color:var(--mut);font-weight:500}
     <div class="lbl"><label for="start"><b>Empiezo en el año</b></label><input id="start" type="number" inputmode="numeric" step="1"></div>
     <div class="lbl"><label for="p0i"><b>Empiezo con</b> <span class="mut">ya invertido en el fondo</span></label><div class="money"><input id="p0i" type="number" inputmode="decimal" min="0" step="500"></div></div>
     <div class="lbl"><label for="p0b"><b>Y en el banco</b> <span class="mut">ahorrado</span></label><div class="money"><input id="p0b" type="number" inputmode="decimal" min="0" step="500"></div></div>
-    <div class="lbl"><label for="age"><b>Tengo</b> <span class="mut">años</span></label><input id="age" type="number" inputmode="numeric" min="16" max="80" step="1"></div>
+    <div class="lbl"><label for="age"><b>Tengo</b> <span class="mut">años</span></label><input id="age" type="number" inputmode="numeric" min="16" max="79" step="1"></div>
     <div class="lbl"><label for="ret"><b>Me jubilo a los</b> <span class="mut" id="retL"></span></label><input id="ret" type="number" inputmode="numeric" min="40" max="80" step="1"></div>
     <div class="ans"><small class="mut" id="ansL">Lo consigues</small><div class="big" id="ans">–</div><div class="mut" id="ansSub"></div>
       <p class="goalmsg" id="prob" style="margin:10px 0 0"></p></div>
@@ -381,7 +381,7 @@ const START0=NOW.getMonth()>=10?NOW.getFullYear()+1:NOW.getFullYear();
 const BY=()=>s.start;
 const at=m=>{const d=new Date(BY()-1,11+m,1);return MES[d.getMonth()]+' '+d.getFullYear()};
 const fmt=new Intl.NumberFormat('es-ES',{maximumFractionDigits:0});
-const E=v=>fmt.format(Math.round(v))+' €';
+const E=v=>fmt.format(Math.round(v)+0)+' €';// +0 evita «-0 €»
 const K=v=>{const a=Math.abs(v);return a>=1e6?(v/1e6).toLocaleString('es-ES',{maximumFractionDigits:2})+' M€':a>=1e4?Math.round(v/1e3)+' k€':a>=1e3?(v/1e3).toLocaleString('es-ES',{maximumFractionDigits:1})+' k€':Math.round(v)+' €'};
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:0};
@@ -480,12 +480,15 @@ function update(fromSlider){
   if(gm){const nf=netFromGross(num(s.gross));s.sal=Math.round(nf.net/12);
     $('payroll').innerHTML=nf.g>0?`De ${E(nf.g)} brutos al año se van <b>${E(nf.ss)}</b> en Seguridad Social y <b>${E(nf.irpf)}</b> en IRPF (${Math.round(nf.irpf/nf.g*100)}%). Te quedan <b>${E(nf.net)}</b> al año: <b>${E(nf.net/12)} al mes</b>. Contrato indefinido, sin hijos, residente en ${RG().n} (escala estatal + escala autonómica).`:''}
   $('grossW').hidden=!gm;$('payroll').hidden=!gm;$('salW').hidden=gm;$('sMG').setAttribute('aria-pressed',gm);$('sMN').setAttribute('aria-pressed',!gm);
-  s.hist=false;s.start=Math.min(Math.max(Math.round(num(s.start))||START0,NOW.getFullYear()),NOW.getFullYear()+40);
-  s.age=Math.min(80,Math.max(16,Math.round(num(s.age))||35));s.ret=Math.min(80,Math.max(s.age+1,Math.round(num(s.ret))||67));
+  s.hist=false;
+  for(const k of['p0b','p0i','goal','fee','bank','ir','wd','cm'])if(num(s[k])<0)s[k]=0;// saldos, objetivo, comisión y tipos no pueden ser negativos
+  // la edad máxima es 79 para que siempre quepa una jubilación posterior (≤80); y no puedes empezar a invertir después de jubilarte
+  s.age=Math.min(79,Math.max(16,Math.round(num(s.age))||35));s.ret=Math.min(80,Math.max(s.age+1,Math.round(num(s.ret))||67));
+  s.start=Math.min(Math.max(Math.round(num(s.start))||START0,NOW.getFullYear()),NOW.getFullYear()+Math.min(40,s.ret-1-s.age));
   s.ty=Math.max(1,s.ret-(s.age+s.start-NOW.getFullYear()));
   const {d,b,i}=alloc(),D=disp();
-  const G0=num(s.goal);yN=null;if(G0>0){const lng=sim(rateOf(s.idx),i,b,60*12),m=lng.findIndex(p=>netAt(p)>=G0);if(m>=0)yN=Math.ceil(m/12)}
-  s.yrs=Math.min(60,s.ty);N=s.yrs*12;
+  const G0=num(s.goal);yN=null;if(G0>0){const lng=sim(rateOf(s.idx),i,b,s.ty*12),m=lng.findIndex(p=>netAt(p)>=G0);if(m>=0)yN=Math.ceil(m/12)}
+  s.yrs=s.ty;N=s.yrs*12;// mismo horizonte en la gráfica, la probabilidad y «cuánto invertir» (máx. 64 años: 16→80)
   const last=Y1-s.yrs+1;
   // residencia
   $('rMad').setAttribute('aria-pressed',s.reg!=='cat');$('rCat').setAttribute('aria-pressed',s.reg==='cat');
@@ -547,9 +550,10 @@ function cushion(d,b,gs){
   if(have>=tg-0.5){const ex=Math.floor(have-tg);
     $('cTxt').innerHTML=`${cov} Colchón de ${m} meses (${E(tg)}) <b>completo</b>.`+(ex>=1?` Te sobran <b>${E(ex)}</b> que ahora no trabajan: podrías invertirlos.`:'');
     if(ex>=1){mv.hidden=false;mv.textContent=`Pasar ${E(ex)} a inversión`;mv.dataset.t=ex}
-  }else{const f=tg-have,t=Math.min(Math.max(0,d),Math.ceil(f/12)),w=b>0?Math.ceil(f/b):null;
+  }else{const f=tg-have,n12=Math.ceil(f/12),t=Math.min(Math.max(0,d),n12),w=b>0?Math.ceil(f/b):null;
     $('cTxt').innerHTML=`${cov} Para ${m} meses (${E(tg)}) te faltan <b>${E(f)}</b>.`+(w?` Con los ${E(b)} que metes al banco cada mes lo llenas en ${w>=24?mo(w/12)+' años':w+(w===1?' mes':' meses')}.`:` Ahora no metes nada al banco cada mes.`);
-    if(t>0&&Math.abs(b-t)>=1){fill.hidden=false;fill.textContent=`Llenarlo en 12 meses: ${E(t)}/mes al banco`;fill.dataset.t=t}}
+    // solo se ofrece si de verdad acelera (no baja lo que ya metes) y la etiqueta no promete 12 meses si lo libre no llega
+    if(t>b+0.5){fill.hidden=false;fill.textContent=n12<=d?`Llenarlo en 12 meses: ${E(t)}/mes al banco`:`Todo lo libre al banco: ${E(t)}/mes (lo llenas en ${Math.ceil(f/t)} meses)`;fill.dataset.t=t}}
 }
 $('cFill').addEventListener('click',()=>setBank(num($('cFill').dataset.t)));
 $('cMove').addEventListener('click',()=>{const x=num($('cMove').dataset.t);s.p0b=Math.max(0,num(s.p0b)-x);s.p0i=num(s.p0i)+x;$('p0b').value=s.p0b;$('p0i').value=s.p0i;update()});
@@ -747,7 +751,7 @@ $('gApply').addEventListener('click',()=>{setInv(Math.max(0,disp()),num($('gAppl
 
 /* ---------- tax steps ---------- */
 const rowsOf=(b,S)=>{let p=0;return S.map(([l,r])=>{const x=Math.max(0,Math.min(b,l)-p),o={lo:p,l,r,x,t:x*r};p=l;return o}).filter(o=>o.x>0)};
-const P2=v=>(v*100).toLocaleString('es-ES',{maximumFractionDigits:2})+'%';
+const P2=v=>(Math.abs(v)<5e-5?0:v*100).toLocaleString('es-ES',{maximumFractionDigits:2})+'%';
 const sbar=(parts,lbl)=>{const T=parts.reduce((a,x)=>a+Math.max(0,x[1]),0)||1;return `<div class="stepsum"><b class="t">${lbl}</b><div class="sb" role="img" aria-label="${esc(lbl)}">${parts.map(x=>`<i style="width:${Math.max(0,x[1])/T*100}%;background:${x[2]}"></i>`).join('')}</div><div class="sl">${parts.map(x=>`<span><i class="dot" style="background:${x[2]}"></i>${x[0]} <b>${E(x[1])}</b> (${P2(Math.max(0,x[1])/T)})</span>`).join('')}</div></div>`};
 const stepTbl=(rows,tot)=>`<div class="scroll"><table class="taxt"><thead><tr><th>Tramo</th><th>Tipo</th><th>Base</th><th>Cuota</th></tr></thead><tbody>${rows.map(x=>`<tr><td>${E(x.lo)}–${x.l===Infinity?'más':E(x.l)}</td><td>${P2(x.r)}<span class="rb" style="width:${x.r/0.3*40}px"></span></td><td>${E(x.x??x.b)}</td><td>${E(x.t)}</td></tr>`).join('')}${tot==null?'':`<tr><td colspan="3"><b>Suma</b></td><td><b>${E(tot)}</b></td></tr>`}</tbody></table></div>`;
 function bankYears(bank){const rb=Math.pow(1+num(s.bank)/100,1/12)-1;let B=num(s.p0b),fi=1,yi=0;const ys=[];
@@ -818,7 +822,8 @@ function drawdown(st,X,kind,yrs,y0){
     let S=want;if(kind==='net')for(let k=0;k<14;k++){S=Math.min(V,want+saveTax(I,sale(S,lots,P),cf,false).inc)}
     S=Math.min(S,V);const g=sellFIFO(S,lots,P),T=saveTax(I,g,cf,true);
     rows.push({age:st.age+j,y:y0+j,S:S/F,g:g/F,tax:T.inc/F,net:(S-T.inc)/F,left:(V-S)/F,B:B/F,short:kind==='net'?S-T.inc<want-1:S<want-1,T,F,I});
-    P*=rY;B+=I-(s.tax?taxOn(I):0);fi*=1+infAt(y0+j)/100}
+    // la cartera ya incluye la inflación de y0 (año de la primera venta): el año j+1 se deflacta con la de y0+j+1
+    P*=rY;B+=I-(s.tax?taxOn(I):0);fi*=1+infAt(y0+j+1)/100}
   return rows}
 function wdCalc(b,i){
   const a0=s.age+(s.start-NOW.getFullYear()),age=Math.min(95,Math.max(a0+1,Math.round(num(s.wage))||s.ret)),Mw=(age-a0)*12,st=retState(rateOf(s.idx),i,b,Mw);st.age=age;
@@ -896,7 +901,7 @@ for(const[id,k,v]of[['wmO','wm','once'],['wmY','wm','year'],['wkG','wk','gross']
 $('wdA').addEventListener('input',e=>set('wd',num(e.target.value)));$('wdS').addEventListener('input',e=>set('wd',num(e.target.value)));
 $('wdY').addEventListener('change',e=>set('wage',num(e.target.value)));$('wdYS').addEventListener('input',e=>set('wage',num(e.target.value)));
 $('mEur').addEventListener('click',()=>{if(s.mode==='eur')return;const{b}=alloc();s.mode='eur';s.eur=Math.round(b);update()});
-$('mPct').addEventListener('click',()=>{if(s.mode==='pct')return;const{b,d}=alloc();s.mode='pct';s.pct=d?Math.round(b/d*100):0;update()});
+$('mPct').addEventListener('click',()=>{if(s.mode==='pct')return;const{b,d}=alloc();s.mode='pct';s.pct=d?b/d*100:0;update()});// sin redondear: cambiar de € a % no mueve tu reparto
 $('chips').addEventListener('click',e=>{const c=e.target.closest('.chip');if(c&&!c.disabled)set('idx',c.dataset.k)});
 $('iPrev').addEventListener('click',()=>set('infMode','prev'));
 $('iFix').addEventListener('click',()=>set('infMode','fix'));
@@ -920,6 +925,7 @@ const start=d=>{
   try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved){if(!saved.v){saved.rates=Object.assign({},saved.rates,{sp:8});saved.ir=2.3;saved.infl=true;saved.v=2}if(saved.v<3){saved.tax=true;saved.wy=1;saved.infMode='prev';saved.v=3}if(saved.v<4){saved.ty=saved.yrs||20;saved.start=0;saved.hist=false;saved.v=4}if(saved.v<5){saved.idxC=true;saved.v=5}if(saved.v<6){saved.age=35;saved.ret=67;saved.v=6}if(saved.v<7){saved.auto=true;saved.v=7}if(saved.v<8){saved.gross=32000;saved.salMode='gross';saved.v=8}if(saved.v<9){saved.rates=Object.assign({},DEF.rates);saved.fee=0.2;saved.conf=80;saved.v=9}if(saved.v<10){if(saved.bank===2||saved.bank===1.2)saved.bank=1.15;saved.v=10}if(saved.v<11){saved.reg='mad';saved.v=11}if(saved.v<12){saved.wd=20000;saved.wage=0;saved.v=12}if(saved.v<13){saved.wm='once';saved.wk='gross';saved.v=13}if(saved.v<14){saved.auto=false;saved.v=14}if(saved.v<15){saved.cm=4;saved.v=15}s=Object.assign(structuredClone(DEF),saved)}}catch(e){}
   if(d&&d.s)s=Object.assign(structuredClone(DEF),d.s);
   s.rates=Object.assign({},DEF.rates,s.rates);
+  if(!Array.isArray(s.g)||s.g.some(x=>!x||typeof x!=='object'))s.g=structuredClone(DEF.g);// datos guardados corruptos
   fill();update();bootLive();
 };
 window.claude?.hot?.snapshot?.(()=>({s}));
